@@ -359,4 +359,7 @@ MigrationBackup/
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 
-#P372/Src/AtmosPlots/P372_figures
+P372_figures/
+
+# CMake build trees
+/build*/

@@ -13,6 +13,48 @@ Recommendations ITU-R P.533-14 and P.372-15
 
 ***
 
+## Repository layout
+
+| Folder | Contents |
+| --- | --- |
+| `include` | Public headers `P533.h`, `Noise.h` (P372) and `Common.h` |
+| `src/P372`, `src/P533` | The noise and propagation libraries |
+| `src/ITURHFProp`, `src/ITURNoise` | The command line programs |
+| `ITURHFProp/Data` | Coefficients, ionospheric maps and antenna patterns |
+| `ITURHFProp/Bin` | Sample inputs with their reference outputs |
+| `ITURHFProp/D1` | Comparison with the D1 measurement data bank |
+| `tools` | Developer utilities that are not part of the build |
+| `Docs`, `snap` | Documentation and Snap packaging |
+
+ITURHFProp links to P533 and P372, and P533 links to P372. A program that uses the libraries includes
+`P533.h` and links to P533, or loads it at run time as before: the exported names are unchanged.
+
+## Building with CMake
+
+CMake 3.16 or later and a C compiler build everything on Windows, Linux and macOS.
+
+Windows (Visual Studio 2022 or its Build Tools):
+
+```
+cmake -S . -B build -A x64
+cmake --build build --config Release
+ctest --test-dir build -C Release
+```
+
+Linux:
+
+```
+cmake -S . -B build
+cmake --build build
+ctest --test-dir build
+sudo cmake --install build
+```
+
+The programs and libraries are written to `build/bin/Release` (Visual Studio) or `build/bin`
+(Makefiles, Ninja). Keep the executables and the P533 and P372 libraries together. Use `-A Win32`
+for a 32-bit Windows build. A 64-bit program cannot load the 32-bit DLLs, or the reverse. The tests run the
+sample inputs in `ITURHFProp/Bin` and compare the results with the reference outputs.
+
 ## P533()
 
 This program, presented as a dynamic linked library, provides methods for the prediction of available frequencies, signal levels, and the predicted reliability for analogue and digital-modulated HF systems, taking into account not only the signal-to-noise ratio but also the expected time and frequency spreads of the channel. This program calculates the HF path parameters that appear in Recommendation ITU-R P.533-14. 
@@ -236,15 +278,15 @@ Or please search the web for “Microsoft Visual Studio C++ Runtime Library”
 The program P533.dll has the following entry points:
 
 ```c
-DLLEXPORT int P533(struct PathData *path)
-DLLEXPORT const char * P533Version();
-DLLEXPORT void GreatCirclePoint(struct Location here, struct Location there, struct ControlPt *midpnt, double distance, double fraction);
-DLLEXPORT double GreatCircleDistance(struct Location here, struct Location there);
-DLLEXPORT void GeomagneticCoords(struct Location here, struct Location *there);
-DLLEXPORT double Bearing(struct Location here, struct Location there);
-DLLEXPORT int AllocatePathMemory(struct PathData *path);
-DLLEXPORT int FreePathMemory(struct PathData *path);
-DLLEXPORT int InputDump(struct PathData *path);
+P533_API int P533(struct PathData *path)
+P533_API const char * P533Version();
+P533_API void GreatCirclePoint(struct Location here, struct Location there, struct ControlPt *midpnt, double distance, double fraction);
+P533_API double GreatCircleDistance(struct Location here, struct Location there);
+P533_API void GeomagneticCoords(struct Location here, struct Location *there);
+P533_API double Bearing(struct Location here, struct Location there);
+P533_API int AllocatePathMemory(struct PathData *path);
+P533_API int FreePathMemory(struct PathData *path);
+P533_API int InputDump(struct PathData *path);
 ```
 
 An external program is necessary to run the P533.dll engine. An external program must create, manage
@@ -290,13 +332,13 @@ interface and troubleshoot the operations of an external management program. Ple
 definitions that appear in the following utility functions are defined in P533.h.
 
 ```c
-DLLEXPORT const char * P533Version();
+P533_API const char * P533Version();
 ```
 
 The program P533Version() takes no arguments and returns the version of P533.dll as string variable.
 
 ```c
-DLLEXPORT void GreatCirclePoint(struct Location here, struct Location there, struct ControlPt *midpnt,
+P533_API void GreatCirclePoint(struct Location here, struct Location there, struct ControlPt *midpnt,
                                 double distance, double fraction);
 ```
 
@@ -305,27 +347,27 @@ between the Locations, here and there, at a fraction of the distance from here. 
 the path is included for circumstances where the path takes the long way round the Earth.
 
 ```c
-DLLEXPORT double GreatCircleDistance(struct Location here, struct Location there);
+P533_API double GreatCircleDistance(struct Location here, struct Location there);
 ```
 
 The program GreatCircleDistance() determines the great circle distance from the Location here to the
 Location there.
 
 ```c
-DLLEXPORT void GeomagneticCoords(struct Location here, struct Location *there);
+P533_API void GeomagneticCoords(struct Location here, struct Location *there);
 ```
 
 The Location here is converted to geomagnetic coordinates and returned as Location pointed to by
 there.
 
 ```c
-DLLEXPORT double Bearing(struct Location here, struct Location there);
+P533_API double Bearing(struct Location here, struct Location there);
 ```
 
 The program Bearing() returns the radian bearing from the Location here to Location there.
 
 ```c
-DLLEXPORT int AllocatePathMemory(struct PathData *path);
+P533_API int AllocatePathMemory(struct PathData *path);
 ```
 
 The program AllocatePathMemory() is designed to be used in external programs to allocate the structure
@@ -334,14 +376,14 @@ data structure. While this routine creates the data interface the program FreePa
 the memory.
 
 ```c
-DLLEXPORT int FreePathMemory(struct PathData *path);
+P533_API int FreePathMemory(struct PathData *path);
 ```
 
 The program FreePathMemory() is designed to release the memory that was created by
 AllocatePathMemory().
 
 ```c
-DLLEXPORT int InputDump(struct PathData *path);
+P533_API int InputDump(struct PathData *path);
 ```
 
 The program InputDump() is a utility to print the contents of the path structure. This utility is
@@ -614,13 +656,13 @@ The program P372.dll has the following entry points:
 
 ```c
 // Prototypes
-DLLEXPORT int AllocateNoiseMemory(struct NoiseParams *noiseP);
-DLLEXPORT int FreeNoiseMemory(struct NoiseParams *noiseP);
-DLLEXPORT int Noise(struct NoiseParams *noiseP, int hour, double lng, double lat, double frequency);
-DLLEXPORT int ReadFamDud(struct NoiseParams *noiseP, const char *DataFilePath, int month);
-DLLEXPORT void InitializeNoise(struct NoiseParams *noiseP);
-DLLEXPORT char const * P372CompileTime();
-DLLEXPORT char const * P372Version();
+P372_API int AllocateNoiseMemory(struct NoiseParams *noiseP);
+P372_API int FreeNoiseMemory(struct NoiseParams *noiseP);
+P372_API int Noise(struct NoiseParams *noiseP, int hour, double lng, double lat, double frequency);
+P372_API int ReadFamDud(struct NoiseParams *noiseP, const char *DataFilePath, int month);
+P372_API void InitializeNoise(struct NoiseParams *noiseP);
+P372_API char const * P372CompileTime();
+P372_API char const * P372Version();
 ```
 
 An external program is necessary to run the P372.dll engine. An external program must create, manage
@@ -801,12 +843,12 @@ ITURHFProp(): Return numbers greater than or less than 1000 and less than 1100 a
 At present the ITURNoise can be found here:
 
 ```
-ITU-R-HF\P372\Src\ITURNoise
+ITU-R-HF\src\ITURNoise
 ```
 The tools associated with generating the plots from P.372-14 are found here:
 
 ```
-ITU-R-HF\P372\Src\AtmosPlots
+ITU-R-HF\tools\AtmosPlots
 ```
 
 ### Recommendation P.372 Calculation Engine and Associated Utility Programs
