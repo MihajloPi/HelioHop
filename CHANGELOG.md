@@ -1,0 +1,91 @@
+# Changelog
+
+## Unreleased
+
+- Converted the C code to C++17. The predictions are unchanged.
+- P533 and P372 are now static libraries. The DLLs and their `__stdcall`
+  interface are gone. See [Library](docs/library.md#moving-from-the-c-dlls).
+- The code follows the Google C++ and Python style guides, so public names have
+  changed.
+- CMake replaces the Makefiles and Visual Studio projects.
+- Moved the source code to `src` and `include`, with one copy of each header.
+- ITURNoise now also builds and runs on Linux.
+- Fixed a crash when the input file has no valid frequency.
+- Fixed error messages that could show a random hour.
+- Rewrote the documentation.
+
+## 14.3
+
+- Corrected the atmospheric noise of the ITURNoise figures. Harvey Berger found
+  the error in the way the coefficient files were used.
+- Corrected the use of the time blocks in the atmospheric noise calculation.
+- ITURNoise no longer writes SigmaDu twice to the CSV files for the figures.
+- Added V_d and sigma_V_d to the atmospheric noise routine.
+- Added 64-bit Windows files.
+- Corrected the Linux build.
+- Fixed issue #17, reported by lzhengp1986.
+
+## 14.1 and 14.2
+
+Special thanks from WP 3L to James Watson for the work on Linux support and HF
+antenna patterns.
+
+- Edited Rec P.533-14 Eqn (9) and (10) now F_prob range 0 < F_prob <= 1
+- Changed default SNRXX to 99
+- Fixed a typo in the P1239 file. '132.' should be '1.32'.
+- Added the -c and -t options to the help message.
+- Fixed bug with a misplaced return statement that was causing failures when
+  using isotropic antennas.
+- Applied the max gain value figure to the Type 14 antennas as well. In most
+  cases this won't be required as it tends to be 0.0.
+- Added the Max gain value to the relative gains to make the const17 type of
+  antenna work properly.
+- Added a note about the csv option to the man page.
+- Added link to RFC4180.
+- Added supports for type 11 antennas and checks the antenna type by opening the
+  file and passing a file pointer before calling the appropriate file parser.
+- Added Antenna Type 14 Support
+- Modified the transmit antenna to accept the n14/N14 names.
+- Updated to reflect the use of N14/n14 to denote type 14 antennas.
+- Changed Type 14 Antenna File Extension to .n14/.N14 NEC2 uses the file
+  extension 'N14' to denote type 14 antennas. It seems best to use this existing
+  (albeit informal) standard than to try and impose a new standard on users.
+- Read the frequency from the file instead of the loop counter as this may be
+  better if we start to handle files that don't comprise 30 ordered frequency
+  blocks.
+- Used the variable freqn when calling AllocateAntennaMemory() as this may be
+  clearer.
+- Now accepts Upper and Lower Case Suffixes
+- Type 14 antennas may be called up with either t14 or T14 file suffixes.
+- Changed Antenna.numFreqs to Antenna.freqn to align better with existing
+  variable names.
+- Removed the redundant 'bearing' arg from the ReadType14() call.
+- Removed a number of debug print statements that we added to assist debugging
+  Type 14 antennas.
+- Added support for multiple frequency patterns and type 14 antennas.
+- Removed the relative filepath spec from the libp372 so that we load it from
+  the lib dir.
+- Added install-data target to copy the data files to
+  /usr/local/share/p533/data.
+- Rebase the new architecture for ITURHFProp.
+- The noise method P.372 is now independently callable from ITURHFProp.
+- AntennaGain() and AntennaGain08() require a direction to determine the
+  bearing. Although for an isotropic rx/tx antenna this is irrelevant when using
+  a real antenna pattern the direction must be used to determine the gain. For
+  both programs the direction has now been included as an input
+- Corrected wrap around error of the bearing in AntennaGain()
+- When a T13 antenna file is read there is an \n at the end of the line that
+  adds a line feed to the output. Removed
+- Added UNDOCUMENTED option "-t" to the command line to suppress all output save
+  the CSV table
+- Corrected missing trailer from one line analysis output.
+- Fixed Antenna file input problem
+
+## 13.6
+
+This release covers all changes identified up to August 2016.
+
+- New error numbers.
+- The `Path.Relr` setting is no longer used or recognised.
+- New setting `Path.SNRXXp`, the percentage of days for the signal-to-noise ratio.
+- Renamed `P1239-2 Decile Factors.txt` to `P1239-3 Decile Factors.txt`.

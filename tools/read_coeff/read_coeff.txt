@@ -1,0 +1,7 @@
+These routines read any of the arrays in the coefficient files COEFFnnW.txt,
+which were harmonized by Suessmann. They were used to develop ReadFamDud() of the
+P372 library, and are useful if you want to work with the coefficients.
+
+  read_coeff.cpp, read_coeff.h  The routines
+  read_coeff_example.cpp        An example that uses them
+  fakp.cpp                      Reads the fakp array

@@ -1,0 +1,75 @@
+.\" View this page with: man ./docs/ITURHFProp.1
+.\" The original page was written by James Watson, using material from the
+.\" README written by Chris Behm.
+.TH ITURHFPROP 1 "December 2026" "ITURHFProp 14.3" "User Commands"
+.SH NAME
+ITURHFProp \- predict the performance of HF radio circuits
+.SH SYNOPSIS
+.B ITURHFProp
+.RB [ \-c ]
+.RB [ \-s ]
+.RB [ \-t ]
+.I input-file
+.RI [ output-file ]
+.br
+.B ITURHFProp
+.BR \-h " | " \-v
+.SH DESCRIPTION
+.B ITURHFProp
+predicts the usable frequencies, signal levels and reliability of analogue and
+digital HF radio circuits. It uses the methods of Recommendations ITU-R P.533
+and P.372.
+.PP
+The
+.I input-file
+describes the circuit and selects the results. The program writes them to the
+.IR output-file ,
+which is overwritten if it exists. Without an
+.IR output-file ,
+the program creates a file with the date and time in its name in the folder of
+the
+.B RptFilePath
+setting.
+.SH OPTIONS
+.TP
+.B \-c
+Write a CSV file with one header line, as described in RFC 4180.
+.TP
+.B \-s
+Silent. Show only error messages.
+.TP
+.B \-t
+Write only the results, without the header.
+.TP
+.B \-h
+Show help and exit.
+.TP
+.B \-v
+Show the version and exit.
+.SH EXIT STATUS
+.TP
+.B 0
+Success, or an unknown option.
+.TP
+.B 50\(en76
+Problem with the command line, a file or the input settings.
+.TP
+.B 100\(en141
+Problem found by the P.533 library.
+.TP
+.B 201\(en208
+Problem found by the P.372 library.
+.PP
+The file docs/output.md in the source code lists every code.
+.SH FILES
+.TP
+.I /usr/local/share/iturhfprop/data/
+Data files, with the default installation prefix. Set
+.B DataFilePath
+in the input file to this folder, including the slash at the end.
+.SH EXAMPLES
+Run a prediction without progress messages:
+.PP
+.RS
+ITURHFProp \-s mypath.in mypath.out
+.RE
