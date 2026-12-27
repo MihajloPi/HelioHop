@@ -363,3 +363,6 @@ P372_figures/
 
 # CMake build trees
 /build*/
+
+# Data of ITU, see tools/download_ground_conductivity.py
+/ITURHFProp/Data/GroundConductivity/

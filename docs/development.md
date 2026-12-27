@@ -119,9 +119,30 @@ Known problems, which are older than the current layout:
 | --- | --- |
 | `tools/noise_driver.cpp` | A minimal program that calls P372 |
 | `tools/read_coeff` | Reads arrays from the `COEFFnnW.txt` files |
+| `tools/download_ground_conductivity.py` | Downloads the [ground conductivities](#ground-conductivity-data) from ITU |
 | `tools/AtmosPlots/make_p372_figs.py` | Draws the [P.372 figures](iturnoise.md#figures-of-p372) |
 | `tools/AtmosPlots/parse_40deg.py` | Lists the atmospheric noise at 40° latitude from ITURNoise output |
 | `tools/AtmosPlots/read_coeff_files.py` | Prints the fakp table of the coefficient files |
+
+### Ground conductivity data
+
+ITU's World Atlas of Ground Conductivities (Rec. ITU-R P.832-4) is useful for
+ground-wave calculations on longwave and mediumwave. ITURHFProp doesn't use it. The
+data belong to ITU, so this repository doesn't include them, and Git ignores their
+folder. To download them (about 8 MB), run:
+
+```
+python tools/download_ground_conductivity.py
+```
+
+The file is saved as `ITURHFProp/Data/GroundConductivity/gc_mf.json`. If the script
+can't reach ITU, choose **Download GeoJSON** on
+[ITU's page](https://br-geoportal.itu.int/ITU-R/BR-GeoCatalogue/BR-GeoApi/collections/idwm/items/gcmf)
+and save the file there under that name. Each area has its conductivity in mS/m in
+`gnd_cond`. The sea has no areas.
+
+The licence is CC BY-NC-ND 3.0 IGO: name ITU as the source, don't use the data
+commercially, and don't share changed versions.
 
 ## Snap package
 
