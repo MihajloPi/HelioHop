@@ -68,8 +68,25 @@ These come from the original ITU software and have not been changed:
   used, so the operational MUF is slightly too low for powerful stations.
 - **Man-made noise given as a number:** the upper and lower deciles are swapped
   (`ManMadeNoise()` in `src/p372/noise.cpp`).
-- **Atmospheric noise:** the local time block is chosen with the hour index instead
-  of the UTC hour, so it may be one hour early. This has not been confirmed.
+- **Time of the atmospheric noise:** two details of `src/p372/noise.cpp` and its call
+  in `src/p533/p533.cpp` partly cancel each other:
+  - `P533()` passes the hour index, which is one less than the UTC hour. This makes
+    the noise one hour late.
+  - `AtmosphericNoiseLT()` takes the value of a 4-hour block as exact at the start
+    of the block. REC533 and VOACAP take it as exact in the middle. Compared with
+    them, this makes the noise two hours early.
+
+  Together, the noise should be about one hour early compared with VOACAP. On the
+  paths of the [comparison](comparison.md), it was 45 minutes early on 80 m, 41 on
+  40 m, 25 on 30 m and about the same on 20 m. Do not correct only the hour index:
+  that moves the noise further from VOACAP. The ITU history mentions a correction
+  to the time block and interpolation in 2022, so the second detail may be
+  deliberate.
+
+The world maps of atmospheric noise at 1 MHz were compared with Figures 13a to 36a
+of P.372-18. On all 24 maps the median difference is less than 0.1 dB, and 95% of
+the points are within 0.5 dB. The graphs of frequency dependence and variability
+(b and c) were not compared.
 
 ## Comparison with the D1 measurements
 
