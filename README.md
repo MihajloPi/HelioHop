@@ -1,18 +1,21 @@
 # ITURHFProp
 
 HF propagation prediction and radio noise software from ITU-R Working Party 3L.
+Give it two places, a time, a frequency and your station, and it predicts how
+strong the signal will be and how often the circuit will work.
+
 It implements two ITU-R Recommendations:
 
 - **P.533-14**: performance of HF circuits (MUF, field strength, signal-to-noise
   ratio and reliability)
 - **P.372**: radio noise (atmospheric, man-made and galactic)
 
-| Program or library | Purpose |
-| --- | --- |
-| `ITURHFProp` | Command line program: reads an input file, runs P.533 and writes a report |
-| `ITURNoise` | Command line program: calculates the P.372 noise for one place and time |
-| `P533` | Static C++ library with the P.533 model |
-| `P372` | Static C++ library with the P.372 model |
+> **The results differ from version 14.3.** This version corrects the time of day
+> in several calculations, mainly the position of the Sun. On 80 and 40 m, signals
+> now fade and return about an hour earlier. See the [changelog](CHANGELOG.md) and
+> the [comparison with VOACAP](docs/comparison.md).
+
+![Time offset from VOACAP on each band, before and after the correction](docs/images/voacap_time_offset.png)
 
 ## Quick start
 
@@ -36,13 +39,12 @@ cd ITURHFProp/Bin
 ../../build/bin/ITURHFProp moscow_201805_10_31_B4.in my_test.out
 ```
 
-`my_test.out` now holds one line for each hour, with a description of the
-columns at the top. To predict your own circuit, copy the sample input file and
-edit it as described in [Input file](docs/input_file.md).
+`my_test.out` now holds the predictions from Moscow to Birmingham for every second
+hour, with a description of the columns at the top.
 
-The programs need no DLLs or shared libraries of this project. An input file
-finds the data through its `DataFilePath` setting, so keep the
-`ITURHFProp/Data` folder.
+To predict your own circuit, copy the sample input file and change the locations,
+time, frequency and power as described in [Input file](docs/input_file.md). Keep
+the `ITURHFProp/Data` folder, because the program reads its data from there.
 
 ## Documentation
 
@@ -50,23 +52,31 @@ finds the data through its `DataFilePath` setting, so keep the
 | --- | --- |
 | [Input file](docs/input_file.md) | Every setting, with its unit, limits and default |
 | [Output](docs/output.md) | Command line options, report columns and return codes |
+| [Comparison with VOACAP](docs/comparison.md) | Graphs and tables for 100 cities on eight bands |
 | [ITURNoise](docs/iturnoise.md) | The noise program and the figures of P.372 |
 | [Library](docs/library.md) | Using P533 and P372 in your own C++ program |
-| [Development](docs/development.md) | Source layout, code style, tests and the D1 comparison |
+| [Development](docs/development.md) | Source layout, code style, tests and known problems |
 | [Changelog](CHANGELOG.md) | Release notes |
 
 `man ITURHFProp` shows the manual page after installation on Linux and macOS.
 
 ## Building
 
+The build creates two programs and two static libraries. They need no DLLs or
+shared libraries of this project.
+
+| Program or library | Purpose |
+| --- | --- |
+| `ITURHFProp` | Reads an input file, runs P.533 and writes a report |
+| `ITURNoise` | Calculates the P.372 noise for one place and time |
+| `P533` | C++ library with the P.533 model |
+| `P372` | C++ library with the P.372 model |
+
 | Task | Command |
 | --- | --- |
 | 32-bit Windows build | `cmake -S . -B build32 -A Win32` |
 | Run the tests | `ctest --test-dir build -C Release` |
 | Install on Linux or macOS | `sudo cmake --install build` |
-
-The tests run the sample inputs in `ITURHFProp/Bin` and compare the results with
-the reference outputs beside them.
 
 Installing copies the programs, libraries, headers and manual page, and puts the
 data in `share/iturhfprop/data` under the installation prefix. The antenna

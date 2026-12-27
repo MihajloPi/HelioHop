@@ -41,8 +41,35 @@ Each test runs one of the nine samples in `ITURHFProp/Bin` and compares the
 report with the reference `.out` file, apart from the version and date lines.
 GitHub Actions builds and tests every push on Linux, macOS and Windows.
 
-A change that isn't meant to affect the results must not change any reference
-output.
+The reference files come from this program, so the tests find unintended changes
+but can't show that the results are right. A change that isn't meant to affect the
+results must not change any reference output.
+
+If a change is meant to affect the results:
+
+1. Check the new values against the Recommendation or an independent calculation.
+2. Copy the new files from `build/test-output` over the ones in `ITURHFProp/Bin`.
+3. Describe the change in the changelog.
+
+For a wider check, see the [comparison with VOACAP](comparison.md).
+
+## Hours in the code
+
+`path.hour` is an index from 0 to 23, and index 0 is 01 UTC. The ionospheric maps
+use the same index. Add one and roll over (`(hour + 1) % 24`) to get the UTC hour,
+for example to calculate the position of the Sun. Tables in local time need
+`LocalTime()`.
+
+## Known differences from the Recommendations
+
+These come from the original ITU software and have not been changed:
+
+- **Operational MUF:** the ratios of P.1240 for more than 30 dBW EIRP are never
+  used, so the operational MUF is slightly too low for powerful stations.
+- **Man-made noise given as a number:** the upper and lower deciles are swapped
+  (`ManMadeNoise()` in `src/p372/noise.cpp`).
+- **Atmospheric noise:** the local time block is chosen with the hour index instead
+  of the UTC hour, so it may be one hour early. This has not been confirmed.
 
 ## Comparison with the D1 measurements
 

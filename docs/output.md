@@ -22,11 +22,21 @@ A report starts with the input values and a numbered list of the columns. The
 results follow, with one line for each month, hour, frequency and receiver
 location. Every line starts with the month, the UTC hour and the frequency.
 
+All times in the reports are UTC. The full dump also shows local times.
+
 For most uses, start with these:
 
 - `RPT_BCR`: the chance of reaching the required signal-to-noise ratio
 - `RPT_SNR`: the median signal-to-noise ratio
 - `RPT_BMUF` and `RPT_OPMUF`: the highest usable frequencies of the path
+
+The signal-to-noise ratio is for the bandwidth in `Path.BW`. Other programs may
+use another bandwidth: VOACAP uses 1 Hz, which gives a value 34.3 dB higher than
+for 2700 Hz.
+
+The model is less certain than the number of decimals suggests. The
+[comparison with VOACAP](comparison.md) shows typical differences between two
+prediction programs.
 
 ### Report columns
 

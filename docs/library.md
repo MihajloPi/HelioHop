@@ -126,4 +126,9 @@ changed:
 | `RTN_P533OK`, `D2R` | `kRtnP533Ok`, `kDegToRad` |
 | `AtmosphericNoise_LT()` | `AtmosphericNoiseLT()` |
 
-Input files, reports and return codes are the same as before.
+Input files, report formats and return codes are the same as before. The
+predictions are not, because the time of day has been corrected: see the
+[changelog](../CHANGELOG.md).
+
+In a control point (`ControlPt`), `ltime` and the sunrise, noon and sunset times
+are in UTC. Use `LocalTime()` to get the local mean time.

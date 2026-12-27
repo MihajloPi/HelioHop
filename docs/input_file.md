@@ -60,8 +60,16 @@ calculation comes from the [receiver area](#receiver-area), so set both.
 | `Path.year` | 1900 to 2100 | 2022 |
 | `Path.month` | 1 to 12, or a list such as `3,6,9` | None |
 | `Path.hour` | UTC hour from 1 to 24, or a list | None |
-| `Path.SSN` | 12-month smoothed sunspot number (R12), 1 to 311 | 99 |
+| `Path.SSN` | 12-month smoothed sunspot number (R12) on the scale used before 2015, 1 to 311 (see below) | 99 |
 | `Path.frequency` | 1 to 30 MHz, or a list of up to 32 frequencies. P.533 itself starts at 2 MHz | None |
+
+Since 2015, SILSO and NOAA publish sunspot numbers on a new scale. The ionospheric
+maps use the old one, so multiply a published number by 0.6, as
+[ITU-R P.371-9](https://www.itu.int/rec/R-REC-P.371/en) recommends. For example,
+enter 49 for a published value of 81.
+
+An hour means that moment, not the hour that starts then: `Path.hour 12` predicts
+12:00 UTC, and 24 is midnight.
 
 Hours and frequencies outside these limits are skipped or stop the program, and
 if no valid value is left, the report has no results and there is no warning.
