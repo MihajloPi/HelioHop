@@ -1268,6 +1268,9 @@ double AntennaGain(const PathData& path, const Antenna& ant, double delta,
 
   // delta is in radians convert to degrees
   delta = delta * kRadToDeg;
+  // The angle of a very long hop can be just below the horizon. The pattern
+  // starts at 0 degrees.
+  if (delta < 0.0) delta = 0.0;
 
   // Determine the bearing
   // From the tx to rx.
