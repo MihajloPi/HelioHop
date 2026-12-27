@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 14.3-yt1gs.1
+
+This is a version of the YT1GS fork, based on ITU-R 14.3. It isn't an ITU release.
+The P372 library keeps the version 14.3, because the noise model hasn't changed.
 
 - **Corrected the time used in the predictions. The results differ from 14.3:**
   - The position of the Sun was calculated for one hour before the requested hour.

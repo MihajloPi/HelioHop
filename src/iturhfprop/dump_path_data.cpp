@@ -568,7 +568,7 @@ void PrintITUHeader(std::FILE* fp, char* time, const char* p533_ver,
   std::fprintf(fp,
                " International Telecommunications Union - Radiocommunication "
                "Sector (ITU-R)\n");
-  std::fprintf(fp, "     ITURHFProp         Ver %s\n", __DATE__);
+  std::fprintf(fp, "     ITURHFProp         Ver %s (%s)\n", p533_ver, __DATE__);
   std::fprintf(fp, "     HF Model (P533)    Ver %s\n", p533_ver);
   // If the output is going to stderr then P533() has not run yet so the P372
   // library has not loaded so we do not know the P372 library version or

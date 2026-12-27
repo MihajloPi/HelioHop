@@ -89,7 +89,8 @@ int main(int argc, char* argv[]) {
         iturhfp.header = false;
         break;
       case 'v':  // Version - Display version and Exit
-        std::printf("ITURHFProp Version: %s\n", __DATE__);
+        std::printf("ITURHFProp Version: %s (%s)\n", iturhfp.p533_ver,
+                    __DATE__);
         std::printf("P533 Version: %s\n", iturhfp.p533_ver);
         return kRtnMainOk;
         break;
