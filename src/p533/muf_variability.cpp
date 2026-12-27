@@ -61,13 +61,13 @@ void MUFVariability(PathData* path) {
       // Determine the decile factors
       decile = kDl;  // Lower decile
       // Find the deltal in the fof2var array
-      path->md_f2[i].deltal =
-          FindfoF2var(*path, path->cp[kMp].ltime, path->cp[kMp].l.lat, decile);
+      path->md_f2[i].deltal = FindfoF2var(*path, LocalTime(path->cp[kMp]),
+                                          path->cp[kMp].l.lat, decile);
 
       decile = kDu;  // Upper decile
       // Find the deltau in the fof2var array
-      path->md_f2[i].deltau =
-          FindfoF2var(*path, path->cp[kMp].ltime, path->cp[kMp].l.lat, decile);
+      path->md_f2[i].deltau = FindfoF2var(*path, LocalTime(path->cp[kMp]),
+                                          path->cp[kMp].l.lat, decile);
 
       // Find the other MUFs
       path->md_f2[i].muf10 = path->md_f2[i].deltau * path->md_f2[i].muf50;

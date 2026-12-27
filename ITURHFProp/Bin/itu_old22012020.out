@@ -1,9 +1,9 @@
 ---------------------------------------------------------------------------
  International Telecommunications Union - Radiocommunication Sector (ITU-R)
-     ITURHFProp         Ver May 18 2024
+     ITURHFProp         Ver Dec 27 2026
      HF Model (P533)    Ver 14.2
      Noise Model (P372) Ver 14.3
-     Analysis Prepared  Sat May 18 13:43:23 2024
+     Analysis Prepared  Sun Dec 27 13:58:44 2026
 
 ---------------------------------------------------------------------------
 
@@ -50,13 +50,13 @@
 	slant range =  5873.171
 	dmax     =  4000.000
 ************ Maximum Usable Frequencies (MHz) ************
-	basic MUF       =  27.770
-	10% MUF         =  36.427
-	50% MUF         =  27.770
-	90% MUF         =  21.752
-	Operational MUF =  36.101
-	10% OPMUF       =  47.355
-	90% OPMUF       =  28.277
+	basic MUF       =  27.802
+	10% MUF         =  31.125
+	50% MUF         =  27.802
+	90% MUF         =  24.757
+	Operational MUF =  33.362
+	10% OPMUF       =  37.350
+	90% OPMUF       =  29.708
 ********* Lowest Order and Dominant Mode *****************
 	lowest order F2 layer mode =  2
 	lowest order E layer mode = No Mode
@@ -64,10 +64,10 @@
 ************************ Season ***************************
 	season = Winter
 ****** Field Strength (dB(1 uV/m)) and Rx Power (dBW) *****
-	Field Strength (7000 km > D)           = -9.122
+	Field Strength (7000 km > D)           = -18.660
 	Field Strength (7000 km < D < 9000 km) = -307.000
 	Field Strength           (D > 9000 km) = -307.000
-	Median Rx power = -122.413
+	Median Rx power = -131.993
 **************** Rx Elevation Angle (degs)****************
 	Rx Elevation angle =  9.884
 ***************** Short Path Parameters *******************
@@ -86,16 +86,16 @@
 	Total noise lower decile       =  4.372
 	Total noise                    =  45.490
 ********************** SNR Parameters (dB) *************************************
-	Monthly median resultant signal-to-noise ratio =  5.992
+	Monthly median resultant signal-to-noise ratio = -3.588
 	Upper decile deviation signal-to-noise ratio   =  8.960
 	Lower decile deviation signal-to-noise ratio   =  14.430
-	Signal-to-noise exceeded for 1% of the month  =  22.257
+	Signal-to-noise exceeded for 1% of the month  =  12.677
 ********************** SIR Parameters (dB) *************************************
 	Signal-to-interference ratio = -307.000
 	Upper decile deviation of the signal-to-interference ratio = -307.000
 	Lower decile deviation of the signal-to-interference ratio = -307.000
 ******************** Reliability Parameters (%) *******************************
-	Basic Circuit Reliability                      =  25.273
+	Basic Circuit Reliability                      =  1.791
 	Multimode Interference                         = -307.000
 	Overall Circuit Reliability without scattering =  0.000
 	Overall Circuit Reliability with scattering    =  0.000
@@ -127,20 +127,20 @@
 **********************************************************
 *                      F2 Mode 2                         *
 **********************************************************
-	basic MUF  =  27.770 (MHz)
-	10% MUF    =  36.427 (MHz)
-	50% MUF    =  27.770 (MHz)
-	90% MUF    =  21.752 (MHz)
-	OPMUF      =  36.101 (MHz)
-	10% OPMUF  =  47.355 (MHz)
-	90% OPMUF  =  28.277 (MHz)
+	basic MUF  =  27.802 (MHz)
+	10% MUF    =  31.125 (MHz)
+	50% MUF    =  27.802 (MHz)
+	90% MUF    =  24.757 (MHz)
+	OPMUF      =  33.362 (MHz)
+	10% OPMUF  =  37.350 (MHz)
+	90% OPMUF  =  29.708 (MHz)
 	Fprob        =  1.000 (%)
-	Lower decile =  0.783
-	Upper decile =  1.312
+	Lower decile =  0.890
+	Upper decile =  1.120
 	E Layer Screen Frequency  =  0.000 (MHz)
-	Basic Loss (< 7000 km)    =  161.670 (dB)
-	Median Field Strength     = -9.223 (dB(1 uV/m))
-	Receiver Power            = -122.648 (dBW)
+	Basic Loss (< 7000 km)    =  171.177 (dB)
+	Median Field Strength     = -18.730 (dB(1 uV/m))
+	Receiver Power            = -132.155 (dBW)
 	Delay                     =  0.000 (mS)
 	Elevation angle   =  9.884 (degs)
 	Reflection height =  0.000 (km)
@@ -148,20 +148,20 @@
 **********************************************************
 *                      F2 Mode 3                         *
 **********************************************************
-	basic MUF  =  21.650 (MHz)
-	10% MUF    =  28.400 (MHz)
-	50% MUF    =  21.650 (MHz)
-	90% MUF    =  16.959 (MHz)
-	OPMUF      =  28.146 (MHz)
-	10% OPMUF  =  36.920 (MHz)
-	90% OPMUF  =  22.046 (MHz)
+	basic MUF  =  21.672 (MHz)
+	10% MUF    =  24.263 (MHz)
+	50% MUF    =  21.672 (MHz)
+	90% MUF    =  19.299 (MHz)
+	OPMUF      =  26.007 (MHz)
+	10% OPMUF  =  29.116 (MHz)
+	90% OPMUF  =  23.158 (MHz)
 	Fprob        =  1.000 (%)
-	Lower decile =  0.783
-	Upper decile =  1.312
+	Lower decile =  0.890
+	Upper decile =  1.120
 	E Layer Screen Frequency  =  0.000 (MHz)
-	Basic Loss (< 7000 km)    =  178.003 (dB)
-	Median Field Strength     = -25.555 (dB(1 uV/m))
-	Receiver Power            = -135.251 (dBW)
+	Basic Loss (< 7000 km)    =  189.109 (dB)
+	Median Field Strength     = -36.661 (dB(1 uV/m))
+	Receiver Power            = -146.358 (dBW)
 	Delay                     =  0.000 (mS)
 	Elevation angle   =  18.454 (degs)
 	Reflection height =  0.000 (km)
@@ -169,20 +169,20 @@
 **********************************************************
 *                      F2 Mode 4                         *
 **********************************************************
-	basic MUF  =  18.071 (MHz)
-	10% MUF    =  23.705 (MHz)
-	50% MUF    =  18.071 (MHz)
-	90% MUF    =  14.155 (MHz)
-	OPMUF      =  23.493 (MHz)
-	10% OPMUF  =  30.817 (MHz)
-	90% OPMUF  =  18.402 (MHz)
+	basic MUF  =  18.084 (MHz)
+	10% MUF    =  20.246 (MHz)
+	50% MUF    =  18.084 (MHz)
+	90% MUF    =  16.103 (MHz)
+	OPMUF      =  21.701 (MHz)
+	10% OPMUF  =  24.295 (MHz)
+	90% OPMUF  =  19.324 (MHz)
 	Fprob        =  1.000 (%)
-	Lower decile =  0.783
-	Upper decile =  1.312
+	Lower decile =  0.890
+	Upper decile =  1.120
 	E Layer Screen Frequency  =  0.000 (MHz)
-	Basic Loss (< 7000 km)    =  200.577 (dB)
-	Median Field Strength     = -48.129 (dB(1 uV/m))
-	Receiver Power            = -157.051 (dBW)
+	Basic Loss (< 7000 km)    =  214.490 (dB)
+	Median Field Strength     = -62.042 (dB(1 uV/m))
+	Receiver Power            = -170.964 (dBW)
 	Delay                     =  0.000 (mS)
 	Elevation angle   =  25.578 (degs)
 	Reflection height =  0.000 (km)
@@ -190,20 +190,20 @@
 **********************************************************
 *                      F2 Mode 5                         *
 **********************************************************
-	basic MUF  =  15.926 (MHz)
-	10% MUF    =  20.891 (MHz)
-	50% MUF    =  15.926 (MHz)
-	90% MUF    =  12.475 (MHz)
-	OPMUF      =  20.704 (MHz)
-	10% OPMUF  =  27.158 (MHz)
-	90% OPMUF  =  16.217 (MHz)
+	basic MUF  =  15.932 (MHz)
+	10% MUF    =  17.836 (MHz)
+	50% MUF    =  15.932 (MHz)
+	90% MUF    =  14.187 (MHz)
+	OPMUF      =  19.118 (MHz)
+	10% OPMUF  =  21.404 (MHz)
+	90% OPMUF  =  17.024 (MHz)
 	Fprob        =  1.000 (%)
-	Lower decile =  0.783
-	Upper decile =  1.312
+	Lower decile =  0.890
+	Upper decile =  1.120
 	E Layer Screen Frequency  =  0.000 (MHz)
-	Basic Loss (< 7000 km)    =  203.610 (dB)
-	Median Field Strength     = -51.162 (dB(1 uV/m))
-	Receiver Power            = -160.465 (dBW)
+	Basic Loss (< 7000 km)    =  240.624 (dB)
+	Median Field Strength     = -88.176 (dB(1 uV/m))
+	Receiver Power            = -197.479 (dBW)
 	Delay                     =  0.000 (mS)
 	Elevation angle   =  31.707 (degs)
 	Reflection height =  0.000 (km)
@@ -211,20 +211,20 @@
 **********************************************************
 *                      F2 Mode 6                         *
 **********************************************************
-	basic MUF  =  14.569 (MHz)
-	10% MUF    =  19.111 (MHz)
-	50% MUF    =  14.569 (MHz)
-	90% MUF    =  11.412 (MHz)
-	OPMUF      =  18.940 (MHz)
-	10% OPMUF  =  24.845 (MHz)
-	90% OPMUF  =  14.836 (MHz)
+	basic MUF  =  14.571 (MHz)
+	10% MUF    =  16.312 (MHz)
+	50% MUF    =  14.571 (MHz)
+	90% MUF    =  12.975 (MHz)
+	OPMUF      =  17.485 (MHz)
+	10% OPMUF  =  19.575 (MHz)
+	90% OPMUF  =  15.570 (MHz)
 	Fprob        =  1.000 (%)
-	Lower decile =  0.783
-	Upper decile =  1.312
+	Lower decile =  0.890
+	Upper decile =  1.120
 	E Layer Screen Frequency  =  0.000 (MHz)
-	Basic Loss (< 7000 km)    =  201.939 (dB)
-	Median Field Strength     = -49.491 (dB(1 uV/m))
-	Receiver Power            = -159.763 (dBW)
+	Basic Loss (< 7000 km)    =  243.337 (dB)
+	Median Field Strength     = -90.889 (dB(1 uV/m))
+	Receiver Power            = -201.161 (dBW)
 	Delay                     =  0.000 (mS)
 	Elevation angle   =  37.018 (degs)
 	Reflection height =  0.000 (km)
@@ -300,16 +300,16 @@
 	Magnetic dip (300 km)  =  2.395 (deg)
 	Gyrofrequency (300 km) =  0.980 (MHz)
 	M(3000)F2 =  2.467
-	foE   =  2.997 (MHz)
+	foE   =  3.433 (MHz)
 	foF2  =  12.023 (MHz)
-	solar zenith angle =  67.868 (deg)
-	solar declination  = -21.262 (deg)
-	solar hour angle   = -61.319 (deg)
-	equation of time   = -9.660 (minutes)
+	solar zenith angle =  55.245 (deg)
+	solar declination  = -21.254 (deg)
+	solar hour angle   = -46.323 (deg)
+	equation of time   = -9.674 (minutes)
 	local sunrise      =  23:17 (UTC)  6:17 (Local)
 	local solar noon   =  5:05 (UTC)  12:05 (Local)
 	local sunset       =  10:53 (UTC)  17:53 (Local)
-	local time         =  1:00 (UTC)  8:00 (Local)
+	local time         =  2:00 (UTC)  9:00 (Local)
 **********************************************************
 *            Control Point   -      T + d0/2             *
 **********************************************************
@@ -321,16 +321,16 @@
 	Magnetic dip (300 km)  =  4.862 (deg)
 	Gyrofrequency (300 km) =  0.982 (MHz)
 	M(3000)F2 =  2.495
-	foE   =  2.986 (MHz)
+	foE   =  3.421 (MHz)
 	foF2  =  12.461 (MHz)
-	solar zenith angle =  68.109 (deg)
-	solar declination  = -21.262 (deg)
-	solar hour angle   = -61.031 (deg)
-	equation of time   = -9.660 (minutes)
+	solar zenith angle =  55.610 (deg)
+	solar declination  = -21.254 (deg)
+	solar hour angle   = -46.034 (deg)
+	equation of time   = -9.674 (minutes)
 	local sunrise      =  23:18 (UTC)  6:18 (Local)
 	local solar noon   =  5:04 (UTC)  12:04 (Local)
 	local sunset       =  10:50 (UTC)  17:50 (Local)
-	local time         =  1:00 (UTC)  8:00 (Local)
+	local time         =  2:00 (UTC)  9:00 (Local)
 **********************************************************
 *            Control Point   -       MidPath             *
 **********************************************************
@@ -342,17 +342,17 @@
 	Magnetic dip (300 km)  =  26.650 (deg)
 	Gyrofrequency (300 km) =  1.053 (MHz)
 	M(3000)F2 =  2.828
-	foE   =  2.953 (MHz)
+	foE   =  3.357 (MHz)
 	foF2  =  13.994 (MHz)
 	reflection height  =  350.848 (km)
-	solar zenith angle =  70.719 (deg)
-	solar declination  = -21.262 (deg)
-	solar hour angle   = -58.192 (deg)
-	equation of time   = -9.660 (minutes)
+	solar zenith angle =  59.590 (deg)
+	solar declination  = -21.254 (deg)
+	solar hour angle   = -43.195 (deg)
+	equation of time   = -9.674 (minutes)
 	local sunrise      =  23:22 (UTC)  6:22 (Local)
 	local solar noon   =  4:52 (UTC)  11:52 (Local)
 	local sunset       =  10:22 (UTC)  17:22 (Local)
-	local time         =  1:00 (UTC)  8:00 (Local)
+	local time         =  2:00 (UTC)  9:00 (Local)
 **********************************************************
 *            Control Point   -      R - d0/2             *
 **********************************************************
@@ -364,16 +364,16 @@
 	Magnetic dip (300 km)  =  44.203 (deg)
 	Gyrofrequency (300 km) =  1.176 (MHz)
 	M(3000)F2 =  3.075
-	foE   =  2.824 (MHz)
+	foE   =  3.221 (MHz)
 	foF2  =  11.763 (MHz)
-	solar zenith angle =  73.896 (deg)
-	solar declination  = -21.262 (deg)
-	solar hour angle   = -54.960 (deg)
-	equation of time   = -9.660 (minutes)
+	solar zenith angle =  64.408 (deg)
+	solar declination  = -21.254 (deg)
+	solar hour angle   = -39.963 (deg)
+	equation of time   = -9.674 (minutes)
 	local sunrise      =  23:28 (UTC)  6:28 (Local)
 	local solar noon   =  4:39 (UTC)  11:39 (Local)
 	local sunset       =  9:51 (UTC)  16:51 (Local)
-	local time         =  1:00 (UTC)  8:00 (Local)
+	local time         =  2:00 (UTC)  9:00 (Local)
 **********************************************************
 *            Control Point   -     R - 1000              *
 **********************************************************
@@ -385,16 +385,16 @@
 	Magnetic dip (300 km)  =  45.796 (deg)
 	Gyrofrequency (300 km) =  1.190 (MHz)
 	M(3000)F2 =  3.091
-	foE   =  2.810 (MHz)
+	foE   =  3.206 (MHz)
 	foF2  =  11.596 (MHz)
-	solar zenith angle =  74.263 (deg)
-	solar declination  = -21.262 (deg)
-	solar hour angle   = -54.580 (deg)
-	equation of time   = -9.660 (minutes)
+	solar zenith angle =  64.962 (deg)
+	solar declination  = -21.254 (deg)
+	solar hour angle   = -39.584 (deg)
+	equation of time   = -9.674 (minutes)
 	local sunrise      =  23:29 (UTC)  6:29 (Local)
 	local solar noon   =  4:38 (UTC)  11:38 (Local)
 	local sunset       =  9:47 (UTC)  16:47 (Local)
-	local time         =  1:00 (UTC)  8:00 (Local)
+	local time         =  2:00 (UTC)  9:00 (Local)
 **********************************************************
 *               End DumpPathData()                       *
 **********************************************************

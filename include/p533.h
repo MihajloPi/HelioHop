@@ -242,7 +242,7 @@ struct ControlPt {
   double m3kf2;     // F2 layer critical frequency @ 3000 km (MHz)
   double dip[2];    // Magnetic dip (radians)
   double fh[2];     // Gyrofrequency (MHz)
-  double ltime;     // Local time (hours)
+  double ltime;     // Time (hours UTC). LocalTime() gives the local time
   double hr;        // Mirror reflection point (km)
   double x;         // foE/foF2 ratio used in the calculation of the F2MUF
   // Solar parameters
@@ -546,6 +546,7 @@ double CalcB(ControlPt* cp);
 // muf_variability.cpp Prototype
 void MUFVariability(PathData* path);
 double FindfoF2var(const PathData& path, double hour, double lat, int decile);
+double LocalTime(const ControlPt& cp);
 
 // muf_operational.cpp Prototype
 void MUFOperational(PathData* path);

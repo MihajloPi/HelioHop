@@ -2,7 +2,21 @@
 
 ## Unreleased
 
-- Converted the C code to C++17. The predictions are unchanged.
+- **Corrected the time used in the predictions. The results differ from 14.3:**
+  - The position of the Sun was calculated for one hour before the requested hour.
+    This changes foE, the absorption and the E layer modes, and so the signal and
+    reliability, on paths up to 9000 km. Longer paths already allowed for it.
+  - The within-the-month MUF variation (P.1239 Tables 2 and 3) and the equatorial
+    scatter time factor used UTC instead of local time.
+  - The auroral and other losses (P.533 Table 2) used the wrong column when the
+    local time was still on the previous day.
+  - The operational MUF used the night ratio in the daytime when sunset was after
+    midnight UTC.
+- Compared the predictions with VOACAP for 100 cities. See
+  [Comparison with VOACAP](docs/comparison.md).
+- Fixed the name of an antenna file in the `itu_old22012020` sample, which stopped
+  it from running on Linux.
+- Converted the C code to C++17.
 - P533 and P372 are now static libraries. The DLLs and their `__stdcall`
   interface are gone. See [Library](docs/library.md#moving-from-the-c-dlls).
 - The code follows the Google C++ and Python style guides, so public names have

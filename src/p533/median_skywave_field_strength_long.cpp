@@ -572,12 +572,12 @@ static void FindMUFsandfM(PathData* path, ControlPt cp[kMaxCp][24], int hops,
     // Determine the MUF deciles
     decile = kDl;  // Lower MUF decile
     // Find the deltal in the fof2var array
-    deltal = FindfoF2var(*path, cp[smaller_cp][path->hour].ltime,
+    deltal = FindfoF2var(*path, LocalTime(cp[smaller_cp][path->hour]),
                          cp[smaller_cp][path->hour].l.lat, decile);
 
     decile = kDu;  // Upper MUF decile
     // Find the deltau in the fof2var array
-    deltau = FindfoF2var(*path, cp[smaller_cp][path->hour].ltime,
+    deltau = FindfoF2var(*path, LocalTime(cp[smaller_cp][path->hour]),
                          cp[smaller_cp][path->hour].l.lat, decile);
 
     // Determine the decile MUFs
@@ -717,15 +717,9 @@ static void FindfL(PathData* path, ControlPt cp[kMaxCp][24], int hops,
   }
   // Testing
 
-  // Find fL[] for the "present hour" for further calculations
-  // The "present hour" is calculated at path->hour + 1.
-  // Elsewhere in the code it is assumed that UTC 1 uses the index path->hour =
-  // 0 to represent time from 0:00 to 0:59 In this calculation UTC 1 implies
-  // 1:00 to 1:59 UTC so the "present hour" is path->hour + 1. This is a
-  // consequence of the routine being based on the Fortran program FTZ() which
-  // of course uses indexing beginning at 1 Find the "present hour" and roll it
-  // over if necessary
-  now = (path->hour + 1 + 24) % 24;
+  // Find fL[] for the "present hour". The solar zenith angles use the same hour
+  // index as path->hour, so no adjustment is necessary.
+  now = path->hour;
 
   // Set the value of fL[]
   path->fl = fl[now];

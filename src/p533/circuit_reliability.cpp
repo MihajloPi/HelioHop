@@ -989,7 +989,7 @@ static double FindFTl(const ControlPt& cp) {
   double tl;
 
   // Time parameter
-  tl = cp.ltime;
+  tl = LocalTime(cp);
   if ((0.0 < tl) && (tl <= 3.0)) {
     return 1.0;
   } else if ((3.0 < tl) && (tl <= 7.0)) {

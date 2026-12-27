@@ -33,6 +33,9 @@ void MUFOperational(PathData* path) {
   double opemuf, opemuf10, opemuf90;     // E layer operational MUFs
   double opf2muf, opf2muf10, opf2muf90;  // F2 layer operational MUFa
 
+  double since_sunrise;  // Hours since sunrise
+  double day_length;     // Hours from sunrise to sunset
+
   int time;   // Day/night index to the Rop array
   int power;  // Power index
 
@@ -42,13 +45,14 @@ void MUFOperational(PathData* path) {
   // exit
   if (path->distance > 9000) return;
 
-  // Determine if the time of interest is night or day. It is either Day, when
-  // Sunset is greater than Sunrise with local time in between and it is not
-  // Night, if not then it is Night.
-  if (((path->cp[kMp].ltime < path->cp[kMp].sun.lss) &&
-       (path->cp[kMp].ltime > path->cp[kMp].sun.lsr)) &&
-      !((path->cp[kMp].ltime > path->cp[kMp].sun.lss) &&
-        (path->cp[kMp].ltime < path->cp[kMp].sun.lsr))) {
+  // Determine if the time of interest is night or day. The sunrise, sunset and
+  // time are all in UTC and rolled over to 0 - 24 hours, so sunset can come
+  // before sunrise. Compare the hours since sunrise with the length of the day.
+  since_sunrise =
+      std::fmod(path->cp[kMp].ltime - path->cp[kMp].sun.lsr + 24.0, 24.0);
+  day_length =
+      std::fmod(path->cp[kMp].sun.lss - path->cp[kMp].sun.lsr + 24.0, 24.0);
+  if (since_sunrise < day_length) {
     time = kDay;
   } else {  // Night
     time = kNight;

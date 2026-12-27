@@ -59,7 +59,10 @@ void CalculateCPParameters(PathData* path, ControlPt* here) {
   // for all methods, find the solar parameters now before entering the
   // conditional loop for the foE calculation.
   // Find the solar parameters for the control point.
-  CalculateSolarParameters(here, path->month, static_cast<double>(path->hour));
+  // The hour index 0 is 01 UTC, as in the foF2 and M(3000)F2 maps, so add one
+  // and roll over to get the UTC hour.
+  CalculateSolarParameters(here, path->month,
+                           static_cast<double>((path->hour + 1) % 24));
 
   // Calculate foE by the method outlined in P.1239-2.
   FindfoE(here, path->month, path->hour, path->ssn);
@@ -635,6 +638,20 @@ void CalculateSolarParameters(ControlPt* here, int month, double hour) {
   here->ltime = hour;
 
   return;
+}
+
+// LocalTime() - Finds the local mean time at a control point.
+//
+//    INPUT
+//      ControlPt cp - Control point with the UTC time and the longitude set
+//
+//    OUTPUT
+//      returns the local mean time, 0 <= hours < 24
+//
+//    SUBROUTINES
+//      None
+double LocalTime(const ControlPt& cp) {
+  return std::fmod(cp.ltime + cp.l.lng / (15.0 * kDegToRad) + 24.0, 24.0);
 }
 
 // BilinearInterpolation() - Interpolates a value given the Neighbors by

@@ -78,7 +78,6 @@ void MedianSkywaveFieldStrengthShort(PathData* path) {
   double ssn;  // Sun spot number
 
   int n;
-  int tz;       // Time zone at midpath
   int mpltime;  // Midpath local time
   // End Temp
 
@@ -122,8 +121,7 @@ void MedianSkywaveFieldStrengthShort(PathData* path) {
   //
 
   // Determine the local time at the midpath point
-  tz = static_cast<int>(path->cp[kMp].l.lng / (15.0 * kDegToRad));
-  mpltime = static_cast<int>(std::fmod(path->cp[kMp].ltime + tz, 24));
+  mpltime = static_cast<int>(LocalTime(path->cp[kMp]));
 
   // Begin E modes median sky-wave field strength calculation
   // Does a low order E mode exist?

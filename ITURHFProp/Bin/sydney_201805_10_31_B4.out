@@ -1,9 +1,9 @@
 ---------------------------------------------------------------------------
  International Telecommunications Union - Radiocommunication Sector (ITU-R)
-     ITURHFProp         Ver May 18 2024
+     ITURHFProp         Ver Dec 27 2026
      HF Model (P533)    Ver 14.2
      Noise Model (P372) Ver 14.3
-     Analysis Prepared  Sat May 18 13:43:23 2024
+     Analysis Prepared  Sun Dec 27 13:58:44 2026
 
 ---------------------------------------------------------------------------
 
@@ -51,12 +51,12 @@
 	dmax     =  4000.000
 ************ Maximum Usable Frequencies (MHz) ************
 	basic MUF       =  11.320
-	10% MUF         =  13.880
+	10% MUF         =  13.747
 	50% MUF         =  11.320
-	90% MUF         =  9.022
+	90% MUF         =  8.576
 	Operational MUF =  17.628
-	10% OPMUF       =  21.613
-	90% OPMUF       =  14.049
+	10% OPMUF       =  21.406
+	90% OPMUF       =  13.354
 ********* Lowest Order and Dominant Mode *****************
 	lowest order F2 layer mode = No Mode
 	lowest order E layer mode = No Mode
@@ -126,14 +126,14 @@
 	M(3000)F2 =  3.144
 	foE   =  0.397 (MHz)
 	foF2  =  3.480 (MHz)
-	solar zenith angle =  136.161 (deg)
-	solar declination  =  18.660 (deg)
-	solar hour angle   =  133.117 (deg)
+	solar zenith angle =  149.109 (deg)
+	solar declination  =  18.670 (deg)
+	solar hour angle   =  148.117 (deg)
 	equation of time   =  3.701 (minutes)
 	local sunrise      =  20:47 (UTC)  5:47 (Local)
 	local solar noon   =  2:07 (UTC)  11:07 (Local)
 	local sunset       =  7:27 (UTC)  16:27 (Local)
-	local time         =  11:00 (UTC)  20:00 (Local)
+	local time         =  12:00 (UTC)  21:00 (Local)
 **********************************************************
 *            Control Point   -      T + dM/2             *
 **********************************************************
@@ -147,14 +147,14 @@
 	M(3000)F2 =  3.185
 	foE   =  0.000 (MHz)
 	foF2  =  3.590 (MHz)
-	solar zenith angle =  132.045 (deg)
-	solar declination  =  18.660 (deg)
-	solar hour angle   =  128.608 (deg)
+	solar zenith angle =  145.793 (deg)
+	solar declination  =  18.670 (deg)
+	solar hour angle   =  143.607 (deg)
 	equation of time   =  3.701 (minutes)
 	local sunrise      =  20:55 (UTC)  5:55 (Local)
 	local solar noon   =  2:25 (UTC)  11:25 (Local)
 	local sunset       =  7:55 (UTC)  16:55 (Local)
-	local time         =  11:00 (UTC)  20:00 (Local)
+	local time         =  12:00 (UTC)  21:00 (Local)
 **********************************************************
 *            Control Point   -       MidPath             *
 **********************************************************
@@ -166,17 +166,17 @@
 	Magnetic dip (300 km)  =  44.431 (deg)
 	Gyrofrequency (300 km) =  1.189 (MHz)
 	M(3000)F2 =  3.288
-	foE   =  1.841 (MHz)
+	foE   =  1.057 (MHz)
 	foF2  =  7.452 (MHz)
 	reflection height  =  0.000 (km)
-	solar zenith angle =  83.309 (deg)
-	solar declination  =  18.660 (deg)
-	solar hour angle   =  93.269 (deg)
+	solar zenith angle =  95.305 (deg)
+	solar declination  =  18.670 (deg)
+	solar hour angle   =  108.269 (deg)
 	equation of time   =  3.701 (minutes)
 	local sunrise      =  21:56 (UTC)  4:56 (Local)
 	local solar noon   =  4:46 (UTC)  11:46 (Local)
 	local sunset       =  11:37 (UTC)  18:37 (Local)
-	local time         =  11:00 (UTC)  18:00 (Local)
+	local time         =  12:00 (UTC)  19:00 (Local)
 **********************************************************
 *            Control Point   -       R - dM/2            *
 **********************************************************
@@ -190,14 +190,14 @@
 	M(3000)F2 =  3.074
 	foE   =  0.000 (MHz)
 	foF2  =  4.793 (MHz)
-	solar zenith angle =  39.427 (deg)
-	solar declination  =  18.660 (deg)
-	solar hour angle   =  4.392 (deg)
+	solar zenith angle =  41.798 (deg)
+	solar declination  =  18.670 (deg)
+	solar hour angle   =  19.392 (deg)
 	equation of time   =  3.701 (minutes)
 	local sunrise      =  2:23 (UTC)  3:23 (Local)
 	local solar noon   =  10:42 (UTC)  11:42 (Local)
-	local sunset       =  19:00 (UTC)  20:00 (Local)
-	local time         =  11:00 (UTC)  12:00 (Local)
+	local sunset       =  19:01 (UTC)  20:01 (Local)
+	local time         =  12:00 (UTC)  13:00 (Local)
 **********************************************************
 *          Penetration Point -  Nearest Receiver         *
 **********************************************************
@@ -209,16 +209,16 @@
 	Magnetic dip (300 km)  =  72.797 (deg)
 	Gyrofrequency (300 km) =  1.264 (MHz)
 	M(3000)F2 =  3.092
-	foE   =  3.016 (MHz)
+	foE   =  2.948 (MHz)
 	foF2  =  4.704 (MHz)
-	solar zenith angle =  42.637 (deg)
-	solar declination  =  18.660 (deg)
-	solar hour angle   =  17.813 (deg)
+	solar zenith angle =  47.017 (deg)
+	solar declination  =  18.670 (deg)
+	solar hour angle   =  32.812 (deg)
 	equation of time   =  3.701 (minutes)
 	local sunrise      =  1:21 (UTC)  3:21 (Local)
 	local solar noon   =  9:48 (UTC)  11:48 (Local)
 	local sunset       =  18:15 (UTC)  20:15 (Local)
-	local time         =  11:00 (UTC)  13:00 (Local)
+	local time         =  12:00 (UTC)  14:00 (Local)
 **********************************************************
 *               End DumpPathData()                       *
 **********************************************************
