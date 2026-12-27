@@ -5,6 +5,8 @@ project(ITURHFProp VERSION 14.3 LANGUAGES CXX
 include(GNUInstallDirs)
 include(CTest)
 
+option(ITURHFPROP_GUI "Build ITURHFPropGUI. Downloads Dear ImGui and GLFW" OFF)
+
 get_property(multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if(NOT multi_config AND NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
@@ -76,18 +78,25 @@ if(NOT WIN32)
   set_target_properties(P533 PROPERTIES OUTPUT_NAME p533)
 endif()
 
+if(ITURHFPROP_GUI)
+  add_subdirectory(src/gui)
+endif()
+
 # ---- Install -----------------------------------------------------------------
 install(TARGETS P372 P533 ITURHFProp ITURNoise
-  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT Runtime
+  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT Development)
 install(FILES include/common.h include/noise.h include/p533.h
-  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/iturhfprop)
+  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/iturhfprop COMPONENT Development)
 install(DIRECTORY ITURHFProp/Data/ DESTINATION ${CMAKE_INSTALL_DATADIR}/iturhfprop/data
+  COMPONENT Runtime
   FILES_MATCHING PATTERN "*.txt" PATTERN "*.bin" PATTERN "*.BIN"
   PATTERN "Antenna" EXCLUDE)
 if(NOT WIN32)
-  install(FILES docs/ITURHFProp.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1)
+  install(FILES docs/ITURHFProp.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1
+    COMPONENT Runtime)
 endif()
+add_subdirectory(packaging)
 
 # ---- Tests: run the sample inputs and compare with the reference outputs -----
 if(BUILD_TESTING)

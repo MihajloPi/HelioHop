@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ITURHFProp
+Comment=Shortwave radio predictions by ITU-R P.533
+Exec=ITURHFPropGUI
+Icon=iturhfprop
+Terminal=false
+Categories=HamRadio;Science;
+Keywords=radio;shortwave;propagation;HF;MUF;

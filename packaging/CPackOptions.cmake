@@ -1,0 +1,10 @@
+# CPack reads this once for each kind of package.
+if(CPACK_GENERATOR STREQUAL "ZIP")
+  string(APPEND CPACK_PACKAGE_FILE_NAME "-portable")
+  list(GET CPACK_INSTALL_CMAKE_PROJECTS 0 build_folder)
+  list(APPEND CPACK_INSTALL_CMAKE_PROJECTS ${build_folder} ITURHFProp Portable /)
+elseif(CPACK_GENERATOR MATCHES "^NSIS")
+  string(APPEND CPACK_PACKAGE_FILE_NAME "-setup")
+elseif(CPACK_GENERATOR STREQUAL "DEB")
+  set(CPACK_PACKAGING_INSTALL_PREFIX /usr)
+endif()

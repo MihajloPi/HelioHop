@@ -1,0 +1,157 @@
+# Builds ITURHFPropGUI and the command line programs as packages.
+#
+# The files are at the bottom of the page of each run, under "Artifacts". A tag
+# like v14.3-yt1gs.1 also makes a draft release with the files, to check and
+# publish by hand.
+name: Packages
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: Install NSIS
+      run: |
+        choco install nsis --yes --no-progress
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        "${env:ProgramFiles(x86)}\NSIS" >> $env:GITHUB_PATH
+    # The static runtime works without the Visual C++ redistributable.
+    - name: Configure
+      run: >
+        cmake -S . -B build -A x64 -DITURHFPROP_GUI=ON
+        "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded"
+        -DUSE_MSVC_RUNTIME_LIBRARY_DLL=OFF
+        "-DCMAKE_INSTALL_BINDIR=."
+    - name: Build
+      run: cmake --build build --config Release --parallel
+    - name: Test
+      run: ctest --test-dir build -C Release --output-on-failure
+    - name: Package
+      working-directory: build
+      run: cpack -C Release
+    - name: Test the packages
+      run: |
+        $ErrorActionPreference = 'Stop'
+        function Test-Folder($folder) {
+          foreach ($file in 'ITURHFPropGUI.exe', 'ITURHFProp.exe',
+                   'share\iturhfprop\data\ionos12.bin') {
+            if (-not (Test-Path "$folder\$file")) { throw "No $folder\$file" }
+          }
+          & "$folder\ITURHFProp.exe" -v
+          if ($LASTEXITCODE) { throw "ITURHFProp: $LASTEXITCODE" }
+        }
+        Expand-Archive build\packages\*-portable.zip portable
+        $folder = (Get-ChildItem portable -Directory).FullName
+        Test-Folder $folder
+        if (-not (Test-Path "$folder\portable.txt")) { throw 'Not portable' }
+
+        $setup = (Get-Item build\packages\*-setup.exe).FullName
+        $run = Start-Process $setup /S -Wait -PassThru
+        if ($run.ExitCode) { throw "Installer: $($run.ExitCode)" }
+        Test-Folder "$env:ProgramFiles\ITURHFProp"
+        if (Test-Path "$env:ProgramFiles\ITURHFProp\portable.txt") {
+          throw 'The installed program must not be portable'
+        }
+    - uses: actions/upload-artifact@v7
+      with:
+        path: build/packages/*-portable.zip
+        archive: false
+        if-no-files-found: error
+    - uses: actions/upload-artifact@v7
+      with:
+        path: build/packages/*-setup.exe
+        archive: false
+        if-no-files-found: error
+
+  linux:
+    name: Linux x64
+    runs-on: ubuntu-latest
+    # Programs built here also run on newer systems, like Ubuntu 24.04.
+    container: debian:12
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+    - name: Install the tools
+      run: |
+        apt-get update
+        apt-get install -y --no-install-recommends build-essential \
+          ca-certificates cmake dpkg-dev file git libgl-dev libgl1-mesa-dri \
+          libwayland-dev libxkbcommon-dev xauth xorg-dev xvfb
+    - uses: actions/checkout@v7
+    - name: Configure
+      run: >
+        cmake -S . -B build -DITURHFPROP_GUI=ON -DCMAKE_INSTALL_PREFIX=/usr
+        -DCMAKE_INSTALL_LIBDIR=lib
+    - name: Build
+      run: cmake --build build --parallel
+    - name: Test
+      run: ctest --test-dir build --output-on-failure
+    - name: Package
+      working-directory: build
+      run: cpack
+    # Each test opens the window on a virtual screen and saves a picture of it.
+    - name: Test the .tar.gz
+      run: |
+        mkdir /tmp/unpacked
+        tar -xzf build/packages/*.tar.gz -C /tmp/unpacked --strip-components=1
+        /tmp/unpacked/bin/ITURHFProp -v
+        mv ITURHFProp/Data /tmp/hidden  # It must use its own data.
+        cd /
+        xvfb-run -a -s '-screen 0 1600x1000x24' \
+          /tmp/unpacked/bin/ITURHFPropGUI --screenshot /tmp/tar.bmp
+        test -s /tmp/tar.bmp
+    - name: Test the .deb
+      run: |
+        dpkg-deb --info build/packages/*.deb
+        apt-get install -y ./build/packages/*.deb
+        cd /
+        ITURHFProp -v
+        xvfb-run -a -s '-screen 0 1600x1000x24' \
+          ITURHFPropGUI --screenshot "$GITHUB_WORKSPACE/linux-window.bmp"
+        test -s "$GITHUB_WORKSPACE/linux-window.bmp"
+    - uses: actions/upload-artifact@v7
+      with:
+        path: build/packages/*.deb
+        archive: false
+        if-no-files-found: error
+    - uses: actions/upload-artifact@v7
+      with:
+        path: build/packages/*.tar.gz
+        archive: false
+        if-no-files-found: error
+    - uses: actions/upload-artifact@v7
+      with:
+        name: linux-window
+        path: linux-window.bmp
+
+  release:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        path: files
+        merge-multiple: true
+    - name: Create the draft
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ github.ref_name }}
+      run: >
+        gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft
+        --title "ITURHFProp ${TAG#v}" --generate-notes
+        files/*.zip files/*.exe files/*.deb files/*.tar.gz

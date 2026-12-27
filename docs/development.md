@@ -7,10 +7,12 @@
 | `include` | Public headers |
 | `src/p372`, `src/p533` | The libraries |
 | `src/iturhfprop`, `src/iturnoise` | The programs |
+| `src/gui` | [ITURHFPropGUI](gui.md), only built with `ITURHFPROP_GUI=ON` |
 | `ITURHFProp/Data` | Coefficients, ionospheric maps and antenna patterns |
 | `ITURHFProp/Bin` | Sample inputs and their reference outputs |
 | `ITURHFProp/D1` | Comparison with the D1 measurements |
 | `cmake` | The script that runs a test |
+| `packaging` | Installer, portable `.zip`, `.deb` and `.tar.gz`, made by `.github/workflows/packages.yml` |
 | `tools` | Developer utilities that are not part of the build |
 | `docs`, `snap` | Documentation and the Snap package |
 

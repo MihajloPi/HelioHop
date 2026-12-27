@@ -1,0 +1,106 @@
+#ifndef ITURHFPROP_GUI_APP_H_
+#define ITURHFPROP_GUI_APP_H_
+
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "engine.h"
+#include "imgui.h"
+#include "map_view.h"
+#include "metric.h"
+#include "theme.h"
+
+struct ImGuiContext;
+struct ImGuiSettingsHandler;
+struct ImGuiTextBuffer;
+
+namespace gui {
+
+enum class BandSet { kAmateur, kBroadcast, kOwn };
+
+// Everything that the user can choose. Saved in the settings file.
+struct Options {
+  Circuit circuit;
+  std::string tx_text = "JN36bf";
+  std::string rx_text = "IO91wm";
+  double mhz = 14.2;
+  int hour = 12;  // UTC
+  Metric metric = Metric::kReliability;
+  int theme = 0;
+  int palette = -1;  // -1 is the palette of the theme.
+  bool effects = true;
+  BandSet band_set = BandSet::kAmateur;
+  std::string own_mhz = "5.0, 9.65, 27.205";
+  MapCamera camera;
+};
+
+// The windows of the program and their connection to the calculations.
+class App {
+ public:
+  explicit App(std::string data_folder);
+
+  // Call after ImGui::CreateContext() and before the first frame.
+  void RegisterSettings();
+  void ApplyStyle(float scale);
+  void DrawFrame();
+
+  // Says if a calculation is running or about to start.
+  bool Busy() const;
+
+ private:
+  enum Window { kSettings, kMap, kChart, kBands, kDay, kDetails, kWindows };
+
+  static const char* WindowName(int window);
+  const Theme& theme() const { return GetTheme(options_.theme); }
+  ColorSet Colors() const;
+  void DrawMenu();
+  void BuildLayout(ImGuiID dockspace);
+  void DrawSettings();
+  void DrawStation(const char* label, std::string* text, Place* place,
+                   AntennaChoice* antenna);
+  void DrawMap();
+  void DrawChart();
+  void DrawBands();
+  void DrawDay();
+  void DrawDetails();
+  void Calculate();
+  // The bands of the table, with their names
+  std::vector<std::pair<std::string, double>> Bands() const;
+  void CopyBands() const;
+
+  static void* OpenSettings(ImGuiContext*, ImGuiSettingsHandler*,
+                            const char* name);
+  static void ReadSetting(ImGuiContext*, ImGuiSettingsHandler* handler, void*,
+                          const char* line);
+  static void WriteSettings(ImGuiContext*, ImGuiSettingsHandler* handler,
+                            ImGuiTextBuffer* out);
+
+  Options options_;
+  Engine engine_;
+  MapView map_view_;
+  float scale_ = 1.0f;
+  bool open_[kWindows] = {true, true, true, true, true, true};
+  bool reset_layout_ = false;
+  bool style_changed_ = false;
+  bool playing_ = false;
+
+  // What the calculations in progress or the last ones are for
+  bool path_asked_ = false;
+  Circuit path_circuit_;
+  std::vector<double> path_bands_;
+  bool map_asked_ = false;
+  Circuit map_circuit_;
+  double map_mhz_ = 0.0;
+  int map_hour_ = 0;
+  bool details_asked_ = false;
+  Circuit details_circuit_;
+  double details_mhz_ = 0.0;
+  int details_hour_ = 0;
+  Details details_;
+  Day day_;
+};
+
+}  // namespace gui
+
+#endif  // ITURHFPROP_GUI_APP_H_

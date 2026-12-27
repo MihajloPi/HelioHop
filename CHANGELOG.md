@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Added [ITURHFPropGUI](docs/gui.md), a program with a map, charts and tables. It is
+  optional: configure with `-DITURHFPROP_GUI=ON`.
+- Added packages for Windows (installer and portable `.zip`) and Linux (`.deb` and
+  `.tar.gz`), built on GitHub.
+- Fixed a read outside the antenna pattern, when the angle of a very long hop was
+  just below the horizon. Such angles now use the gain at 0 degrees.
+
 ## 14.3-yt1gs.1
 
 This is a version of the YT1GS fork, based on ITU-R 14.3. It isn't an ITU release.

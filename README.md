@@ -52,6 +52,7 @@ the `ITURHFProp/Data` folder, because the program reads its data from there.
 | --- | --- |
 | [Input file](docs/input_file.md) | Every setting, with its unit, limits and default |
 | [Output](docs/output.md) | Command line options, report columns and return codes |
+| [Window program](docs/gui.md) | ITURHFPropGUI, an optional program with a map and charts |
 | [Comparison with VOACAP](docs/comparison.md) | Graphs and tables for 100 cities on eight bands |
 | [ITURNoise](docs/iturnoise.md) | The noise program and the figures of P.372 |
 | [Library](docs/library.md) | Using P533 and P372 in your own C++ program |

@@ -1,0 +1,248 @@
+// ITURHFPropGUI - HF predictions in a window.
+//
+//   ITURHFPropGUI [--data FOLDER] [--ini FILE] [--screenshot FILE.bmp]
+//
+// --data is the folder with the coefficient files. --ini is the settings file.
+// --screenshot saves a picture of the window after the calculations and exits.
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <initializer_list>
+#include <string>
+#include <system_error>
+#include <vector>
+
+#include "app.h"
+#include "imgui.h"
+#include "imgui_impl_glfw.h"
+#include "imgui_impl_opengl3.h"
+#include "texture.h"
+
+#if defined(_WIN32)
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
+
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
+
+namespace {
+
+namespace fs = std::filesystem;
+
+// Returns the folder of the program. The command line may hold only its name.
+fs::path ProgramFolder(const char* program) {
+  std::error_code error;
+#if defined(_WIN32)
+  wchar_t path[32768];
+  const DWORD length = GetModuleFileNameW(nullptr, path, 32768);
+  if (length > 0 && length < 32768) return fs::path(path).parent_path();
+#elif defined(__linux__)
+  const fs::path path = fs::read_symlink("/proc/self/exe", error);
+  if (!error) return path.parent_path();
+#endif
+  return fs::absolute(program, error).parent_path();
+}
+
+bool HasData(const fs::path& folder) {
+  std::error_code error;
+  return fs::exists(folder / "ionos01.bin", error);
+}
+
+// Looks for the coefficient files near the program, then in the source folder.
+// Returns the folder with a slash at the end, or an empty string.
+std::string FindData(fs::path folder) {
+  std::vector<fs::path> places;
+  for (int i = 0; i < 6 && !folder.empty(); ++i) {
+    places.push_back(folder / "ITURHFProp" / "Data");
+    places.push_back(folder / "Data");
+    places.push_back(folder / "share" / "iturhfprop" / "data");
+    folder = folder.parent_path();
+  }
+  places.emplace_back(GUI_INSTALLED_DATA);
+  places.emplace_back(GUI_SOURCE_DATA);
+  for (const fs::path& place : places) {
+    if (HasData(place)) return place.generic_string() + "/";
+  }
+  return "";
+}
+
+// Returns the settings file, or an empty string. It is in the folder of the
+// user, or next to a portable program.
+std::string FindSettings(const fs::path& program_folder) {
+  std::error_code error;
+  if (fs::exists(program_folder / "portable.txt", error)) {
+    return (program_folder / "settings.ini").string();
+  }
+#if defined(_WIN32)
+  const char* base = std::getenv("APPDATA");
+  const fs::path folder = base == nullptr ? "" : fs::path(base) / "ITURHFProp";
+#else
+  const char* config = std::getenv("XDG_CONFIG_HOME");
+  const char* home = std::getenv("HOME");
+  const fs::path folder =
+      config != nullptr && *config != '\0' ? fs::path(config) / "iturhfprop"
+      : home != nullptr ? fs::path(home) / ".config" / "iturhfprop"
+                        : "";
+#endif
+  if (folder.empty()) return "";
+  fs::create_directories(folder, error);
+  if (error) return "";
+  return (folder / "gui.ini").string();
+}
+
+// Adds the first font of the list that exists.
+bool AddFont(std::initializer_list<const char*> files) {
+  std::error_code error;
+  for (const char* file : files) {
+    if (fs::exists(file, error) &&
+        ImGui::GetIO().Fonts->AddFontFromFileTTF(file) != nullptr) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Loads a font for reading, then one with a fixed width for some styles.
+void LoadFonts() {
+  if (!AddFont({"C:/Windows/Fonts/segoeui.ttf",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
+                "/usr/share/fonts/TTF/DejaVuSans.ttf",
+                "/System/Library/Fonts/Supplemental/Arial.ttf"})) {
+    ImGui::GetIO().Fonts->AddFontDefaultVector();
+  }
+  AddFont({"C:/Windows/Fonts/consola.ttf",
+           "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+           "/usr/share/fonts/dejavu-sans-mono-fonts/DejaVuSansMono.ttf",
+           "/usr/share/fonts/TTF/DejaVuSansMono.ttf",
+           "/System/Library/Fonts/Supplemental/Courier New.ttf"});
+}
+
+int Fail(const std::string& message) {
+  std::fprintf(stderr, "ITURHFPropGUI: %s\n", message.c_str());
+  return 1;
+}
+
+}  // namespace
+
+int main(int argc, char* argv[]) {
+  std::string data;
+  std::string settings;
+  std::string screenshot;
+  for (int i = 1; i < argc; ++i) {
+    const std::string option = argv[i];
+    std::string* value = option == "--data"         ? &data
+                         : option == "--ini"        ? &settings
+                         : option == "--screenshot" ? &screenshot
+                                                    : nullptr;
+    if (value == nullptr || i + 1 == argc) {
+      return Fail(
+          "Usage: ITURHFPropGUI [--data FOLDER] [--ini FILE] "
+          "[--screenshot FILE.bmp]");
+    }
+    *value = argv[++i];
+  }
+  const fs::path folder = ProgramFolder(argv[0]);
+  if (data.empty()) {
+    data = FindData(folder);
+  } else if (data.back() != '/' && data.back() != '\\') {
+    data += '/';
+  }
+  if (settings.empty() && screenshot.empty()) settings = FindSettings(folder);
+
+  glfwSetErrorCallback([](int code, const char* text) {
+    std::fprintf(stderr, "GLFW error %d: %s\n", code, text);
+  });
+  if (!glfwInit()) return Fail("Can't start the window system.");
+#if defined(__APPLE__)
+  glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
+#endif
+  glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+  glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 2);
+  glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+  if (!screenshot.empty()) glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
+  const float scale =
+      screenshot.empty()
+          ? ImGui_ImplGlfw_GetContentScaleForMonitor(glfwGetPrimaryMonitor())
+          : 1.0f;
+  GLFWwindow* window = glfwCreateWindow(static_cast<int>(1500 * scale),
+                                        static_cast<int>(900 * scale),
+                                        "ITURHFProp", nullptr, nullptr);
+  if (window == nullptr) {
+    glfwTerminate();
+    return Fail("Can't open a window with OpenGL 3.2.");
+  }
+  glfwMakeContextCurrent(window);
+  glfwSwapInterval(1);
+
+  IMGUI_CHECKVERSION();
+  ImGui::CreateContext();
+  ImGuiIO& io = ImGui::GetIO();
+  io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+  io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+  if (screenshot.empty()) {
+    io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
+  }
+  io.IniFilename = settings.empty() ? nullptr : settings.c_str();
+  LoadFonts();
+
+  int result = 0;
+  {
+    gui::App app(data);
+    app.RegisterSettings();
+    if (!settings.empty()) ImGui::LoadIniSettingsFromDisk(settings.c_str());
+    app.ApplyStyle(scale);
+    ImGui_ImplGlfw_InitForOpenGL(window, true);
+    ImGui_ImplOpenGL3_Init("#version 150");
+
+    int still_frames = 0;
+    while (!glfwWindowShouldClose(window)) {
+      // Without a calculation, wait for the user.
+      if (app.Busy() || !screenshot.empty()) {
+        glfwWaitEventsTimeout(1.0 / 60.0);
+      } else {
+        glfwWaitEventsTimeout(.25);
+      }
+      ImGui_ImplOpenGL3_NewFrame();
+      ImGui_ImplGlfw_NewFrame();
+      ImGui::NewFrame();
+      app.DrawFrame();
+      ImGui::Render();
+      int width = 0;
+      int height = 0;
+      glfwGetFramebufferSize(window, &width, &height);
+      gui::ClearScreen(width, height,
+                       ImGui::GetStyle().Colors[ImGuiCol_WindowBg]);
+      ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+      if (!screenshot.empty()) {
+        still_frames = app.Busy() ? 0 : still_frames + 1;
+        if (still_frames == 5) {
+          if (!gui::SaveScreenshot(screenshot.c_str(), width, height)) {
+            result = Fail("Can't write " + screenshot);
+          }
+          break;
+        }
+      }
+      if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
+        ImGui::UpdatePlatformWindows();
+        ImGui::RenderPlatformWindowsDefault();
+        glfwMakeContextCurrent(window);
+      }
+      glfwSwapBuffers(window);
+    }
+    if (io.IniFilename != nullptr && screenshot.empty()) {
+      ImGui::SaveIniSettingsToDisk(io.IniFilename);
+    }
+    io.IniFilename = nullptr;
+  }
+  ImGui_ImplOpenGL3_Shutdown();
+  ImGui_ImplGlfw_Shutdown();
+  ImGui::DestroyContext();
+  glfwDestroyWindow(window);
+  glfwTerminate();
+  return result;
+}
