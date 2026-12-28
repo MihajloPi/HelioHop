@@ -1,11 +1,14 @@
 #ifndef ITURHFPROP_GUI_APP_H_
 #define ITURHFPROP_GUI_APP_H_
 
+#include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "engine.h"
+#include "ground.h"
 #include "imgui.h"
 #include "map_view.h"
 #include "metric.h"
@@ -24,6 +27,8 @@ struct Options {
   Circuit circuit;
   std::string tx_text = "JN36bf";
   std::string rx_text = "IO91wm";
+  GroundKind tx_ground = GroundKind::kAverage;
+  GroundKind rx_ground = GroundKind::kAverage;
   double mhz = 14.2;
   int hour = 12;  // UTC
   Metric metric = Metric::kReliability;
@@ -46,12 +51,17 @@ struct WindowSize {
 // The windows of the program and their connection to the calculations.
 class App {
  public:
-  explicit App(std::string data_folder);
+  // `ground_path` is where the program keeps ITU's map of the ground. It can be
+  // empty.
+  App(std::string data_folder, std::string ground_path);
 
   // Call after ImGui::CreateContext() and before the first frame.
   void RegisterSettings();
   void ApplyStyle(float scale);
   void DrawFrame();
+
+  // Imports ITU's map of the ground, for example a file dropped on the window.
+  void ImportGround(const std::string& path);
 
   const WindowSize& window_size() const { return window_size_; }
   void set_window_size(const WindowSize& size);
@@ -71,7 +81,11 @@ class App {
   void ScaleLayout(ImGuiID dockspace);
   void DrawSettings();
   void DrawStation(const char* label, std::string* text, Place* place,
-                   AntennaChoice* antenna);
+                   AntennaChoice* antenna, GroundKind* ground);
+  void DrawGroundMap();
+  // Finds the ground of an antenna at its place.
+  void UpdateGround(const Place& place, GroundKind kind, bool tx,
+                    AntennaChoice* antenna);
   void DrawMap();
   void DrawChart();
   void DrawBands();
@@ -113,6 +127,16 @@ class App {
   Details details_;
   Day day_;
   WindowSize window_size_;
+  GroundMapStore ground_maps_;
+  bool show_ground_map_ = false;
+  std::string ground_file_;
+  // The last search in ITU's map for each station
+  struct FoundGround {
+    std::shared_ptr<const GroundMap> map;
+    Place place;
+    std::optional<double> conductivity;  // Nothing at sea
+  };
+  FoundGround found_ground_[2];
   ImVec2 layout_size_;
 };
 

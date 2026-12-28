@@ -96,7 +96,7 @@ if(ITURHFPROP_GUI)
   set(CPACK_DEBIAN_PACKAGE_DEPENDS "libgl1, libegl1, libx11-6, libxcursor1, \
 libxext6, libxi6, libxinerama1, libxrandr2, libxkbcommon0, libwayland-client0, \
 libwayland-cursor0, libwayland-egl1")
-  set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "fonts-dejavu-core, libdecor-0-0")
+  set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "curl, fonts-dejavu-core, libdecor-0-0")
 endif()
 
 include(CPack)

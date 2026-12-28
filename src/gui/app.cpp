@@ -87,7 +87,12 @@ ImU32 Muted(float alpha) { return ImGui::GetColorU32(ImGuiCol_Text, alpha); }
 
 }  // namespace
 
-App::App(std::string data_folder) : engine_(std::move(data_folder)) {
+App::App(std::string data_folder, std::string ground_path)
+    : engine_(data_folder),
+      ground_maps_(std::move(ground_path),
+                   data_folder.empty()
+                       ? ""
+                       : data_folder + "GroundConductivity/gc_mf.json") {
   if (const auto place = ParsePlace(options_.tx_text)) {
     options_.circuit.tx = *place;
   }
@@ -166,6 +171,10 @@ void App::ReadSetting(ImGuiContext*, ImGuiSettingsHandler* handler, void*,
       o.rx_text = text;
       c.rx = *place;
     }
+  } else if (key == "tx_ground") {
+    o.tx_ground = static_cast<GroundKind>(whole(kGroundKinds - 1));
+  } else if (key == "rx_ground") {
+    o.rx_ground = static_cast<GroundKind>(whole(kGroundKinds - 1));
   } else if (key == "year") {
     c.year = static_cast<int>(within(1900, 2100));
   } else if (key == "month") {
@@ -241,6 +250,8 @@ void App::WriteSettings(ImGuiContext*, ImGuiSettingsHandler* handler,
   };
   antenna("tx", c.tx_antenna);
   antenna("rx", c.rx_antenna);
+  out->appendf("tx_ground=%d\nrx_ground=%d\n", static_cast<int>(o.tx_ground),
+               static_cast<int>(o.rx_ground));
   out->appendf("year=%d\nmonth=%d\nssn=%d\nwatts=%g\nbandwidth=%g\nsnr=%g\n",
                c.year, c.month, c.ssn, c.watts, c.bandwidth, c.snr_needed);
   out->appendf("noise=%g\nlong_path=%d\ntx_turns=%d\ntx_heading=%g\n", c.noise,
@@ -297,7 +308,35 @@ bool App::Busy() const {
          map_hour_ != options_.hour;
 }
 
+void App::UpdateGround(const Place& place, GroundKind kind, bool tx,
+                       AntennaChoice* antenna) {
+  if (!NeedsGround(antenna->kind)) {
+    antenna->ground = Ground();
+    return;
+  }
+  antenna->ground = GetGround(kind);
+  if (kind != GroundKind::kMap) return;
+  const auto map = ground_maps_.map();
+  if (map == nullptr) return;
+  FoundGround& found = found_ground_[tx ? 0 : 1];
+  if (found.map != map || !(found.place == place)) {
+    found = {map, place, map->Find(place)};
+  }
+  antenna->ground = found.conductivity ? MakeGround(*found.conductivity)
+                                       : GetGround(GroundKind::kSea);
+}
+
+void App::ImportGround(const std::string& path) {
+  show_ground_map_ = true;
+  ground_file_ = path;
+  ground_maps_.Import(path);
+}
+
 void App::Calculate() {
+  UpdateGround(options_.circuit.tx, options_.tx_ground, true,
+               &options_.circuit.tx_antenna);
+  UpdateGround(options_.circuit.rx, options_.rx_ground, false,
+               &options_.circuit.rx_antenna);
   // While the user moves a slider, let each calculation finish. The newest
   // values come next.
   const Circuit& circuit = options_.circuit;
@@ -397,6 +436,10 @@ void App::DrawMenu() {
     }
     ImGui::EndMenu();
   }
+  if (ImGui::BeginMenu("Data")) {
+    if (ImGui::MenuItem("ITU map of the ground...")) show_ground_map_ = true;
+    ImGui::EndMenu();
+  }
   if (ImGui::BeginMenu("About")) {
     ImGui::Text("ITURHFProp %s", P533Version());
     ImGui::TextUnformatted(
@@ -493,7 +536,10 @@ void App::DrawFrame() {
     if (ImGui::Begin(WindowName(i), &open_[i])) (this->*kDraw[i])();
     ImGui::End();
   }
-  if (before.circuit != options_.circuit || before.mhz != options_.mhz ||
+  if (show_ground_map_) DrawGroundMap();
+  if (before.tx_ground != options_.tx_ground ||
+      before.rx_ground != options_.rx_ground ||
+      before.circuit != options_.circuit || before.mhz != options_.mhz ||
       before.hour != options_.hour || before.metric != options_.metric ||
       before.camera.globe != options_.camera.globe ||
       before.camera.lng != options_.camera.lng ||
@@ -505,7 +551,7 @@ void App::DrawFrame() {
 }
 
 void App::DrawStation(const char* label, std::string* text, Place* place,
-                      AntennaChoice* antenna) {
+                      AntennaChoice* antenna, GroundKind* ground) {
   ImGui::PushID(label);
   ImGui::SeparatorText(label);
   if (ImGui::InputText("Location", text)) {
@@ -533,7 +579,120 @@ void App::DrawStation(const char* label, std::string* text, Place* place,
     ImGui::SetItemTooltip(
         "The full path of a VOACAP type 13 file. Press Enter to load it.");
   }
+  if (NeedsGround(antenna->kind)) {
+    if (ImGui::BeginCombo("Ground", GroundName(*ground))) {
+      for (int i = 0; i < kGroundKinds; ++i) {
+        const GroundKind item = static_cast<GroundKind>(i);
+        if (ImGui::Selectable(GroundName(item), item == *ground)) {
+          *ground = item;
+          if (item == GroundKind::kMap && ground_maps_.map() == nullptr) {
+            show_ground_map_ = true;
+          }
+        }
+      }
+      ImGui::EndCombo();
+    }
+    ImGui::SetItemTooltip(
+        "The ground below the antenna. It matters most for a vertical.");
+    if (*ground == GroundKind::kMap) {
+      if (ground_maps_.map() == nullptr) {
+        ImGui::TextDisabled("No map yet, so average ground");
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Get it")) show_ground_map_ = true;
+      } else if (antenna->ground == GetGround(GroundKind::kSea)) {
+        ImGui::TextDisabled("Sea water at this place");
+      } else {
+        ImGui::TextDisabled("%g mS/m at this place",
+                            antenna->ground.conductivity);
+      }
+    }
+  }
   ImGui::PopID();
+}
+
+void App::DrawGroundMap() {
+  const float font = ImGui::GetFontSize();
+  ImGui::SetNextWindowSize(ImVec2(font * 34.0f, 0.0f), ImGuiCond_Always);
+  const ImVec2 centre = ImGui::GetMainViewport()->GetCenter();
+  ImGui::SetNextWindowPos(centre, ImGuiCond_Appearing, ImVec2(.5f, .5f));
+  if (!ImGui::Begin("ITU map of the ground", &show_ground_map_,
+                    ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoResize |
+                        ImGuiWindowFlags_NoSavedSettings)) {
+    ImGui::End();
+    return;
+  }
+  const auto map = ground_maps_.map();
+  if (map != nullptr) {
+    ImGui::Text("Ready: %d areas.", map->areas());
+  } else {
+    ImGui::TextUnformatted("Not downloaded yet.");
+  }
+  ImGui::TextWrapped(
+      "The World Atlas of Ground Conductivities (Rec. ITU-R P.832-4) shows how "
+      "well the ground conducts at each place. To use it, choose \"ITU map\" "
+      "as "
+      "the ground of a station. It was made for medium waves, so on shortwave "
+      "it is only a guide.");
+  ImGui::SeparatorText("Licence");
+  ImGui::TextWrapped(
+      "The map belongs to ITU, so this program doesn't contain it. The licence "
+      "is CC BY-NC-ND 3.0 IGO: name ITU as the source, don't use the map "
+      "commercially, and don't share changed versions.");
+  ImGui::TextLinkOpenURL("Read the licence",
+                         "https://creativecommons.org/licenses/by-nc-nd/3.0/"
+                         "igo/");
+  ImGui::SameLine();
+  ImGui::TextLinkOpenURL("ITU's page", GroundMapStore::Page());
+
+  ImGui::SeparatorText("Get the map");
+  const bool running = ground_maps_.running();
+  ImGui::BeginDisabled(running);
+  if (ImGui::Button("Accept the licence and download (8 MB)")) {
+    ground_maps_.Download();
+  }
+  ImGui::EndDisabled();
+  if (running) {
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel")) ground_maps_.Cancel();
+    ImGui::SameLine();
+    ImGui::Text("%.1f MB", ground_maps_.megabytes());
+  }
+  ImGui::TextWrapped(
+      "Or choose \"Download GeoJSON\" on ITU's page, then drop the file on the "
+      "main window or write its path here:");
+  ImGui::SetNextItemWidth(-ImGui::CalcTextSize("Import").x -
+                          ImGui::GetStyle().FramePadding.x * 2.0f -
+                          ImGui::GetStyle().ItemSpacing.x);
+  const bool entered = ImGui::InputTextWithHint(
+      "##file", "File", &ground_file_, ImGuiInputTextFlags_EnterReturnsTrue);
+  ImGui::SameLine();
+  ImGui::BeginDisabled(running || ground_file_.empty());
+  if (ImGui::Button("Import") || (entered && !ground_file_.empty())) {
+    std::string path = ground_file_;
+    // Windows copies a path with quotation marks.
+    if (path.size() > 2 && path.front() == '"' && path.back() == '"') {
+      path = path.substr(1, path.size() - 2);
+    }
+    ground_maps_.Import(path);
+  }
+  ImGui::EndDisabled();
+
+  bool failed = false;
+  const std::string message = ground_maps_.message(&failed);
+  if (!message.empty()) {
+    ImGui::PushStyleColor(
+        ImGuiCol_Text,
+        failed ? ToColor32(theme().error) : ImGui::GetColorU32(ImGuiCol_Text));
+    ImGui::TextWrapped("%s", message.c_str());
+    ImGui::PopStyleColor();
+  }
+  if (map != nullptr) {
+    ImGui::Separator();
+    ImGui::BeginDisabled(running);
+    if (ImGui::Button("Remove the map")) ground_maps_.Remove();
+    ImGui::EndDisabled();
+  }
+  ImGui::End();
 }
 
 void App::DrawSettings() {
@@ -574,7 +733,8 @@ void App::DrawSettings() {
   int year = c.year;
   if (ImGui::InputInt("Year", &year)) c.year = std::clamp(year, 1900, 2100);
 
-  DrawStation("Transmitter", &options_.tx_text, &c.tx, &c.tx_antenna);
+  DrawStation("Transmitter", &options_.tx_text, &c.tx, &c.tx_antenna,
+              &options_.tx_ground);
   if (IsDirectional(c.tx_antenna.kind)) {
     ImGui::Checkbox("Turns towards the receiver", &c.tx_turns);
     if (!c.tx_turns) {
@@ -583,7 +743,8 @@ void App::DrawSettings() {
   }
   InputNumber("Power (W)", &c.watts, 1.0, 1e6, "%g");
 
-  DrawStation("Receiver", &options_.rx_text, &c.rx, &c.rx_antenna);
+  DrawStation("Receiver", &options_.rx_text, &c.rx, &c.rx_antenna,
+              &options_.rx_ground);
   const char* noise = kNoises[0].name;
   for (const Noise& item : kNoises) {
     if (item.value == c.noise) noise = item.name;

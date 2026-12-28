@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "ground.h"
 #include "p533.h"
 
 namespace gui {
@@ -16,16 +17,21 @@ struct AntennaChoice {
   AntennaKind kind = AntennaKind::kDipole;
   double height = 10.0;  // Metres above the ground
   std::string file;      // A VOACAP type 13 file, for kFile
+  Ground ground;         // Only for the horizontal and vertical antennas
 };
 
 inline bool operator==(const AntennaChoice& a, const AntennaChoice& b) {
-  return a.kind == b.kind && a.height == b.height && a.file == b.file;
+  return a.kind == b.kind && a.height == b.height && a.file == b.file &&
+         a.ground == b.ground;
 }
 
 // Says if the antenna has a main direction.
 bool IsDirectional(AntennaKind kind);
 
-// The gain in dBi over average ground, by azimuth and elevation in degrees.
+// Says if the program calculates the pattern from the ground.
+bool NeedsGround(AntennaKind kind);
+
+// The gain in dBi over the ground, by azimuth and elevation in degrees.
 // Azimuth 0 is the main direction.
 class GainTable {
  public:

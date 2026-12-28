@@ -129,7 +129,8 @@ Known problems, which are older than the current layout:
 ### Ground conductivity data
 
 ITU's World Atlas of Ground Conductivities (Rec. ITU-R P.832-4) is useful for
-ground-wave calculations on longwave and mediumwave. ITURHFProp doesn't use it. The
+ground-wave calculations on longwave and mediumwave. ITURHFProp doesn't use it, but
+[ITURHFPropGUI](gui.md#ground) can. The
 data belong to ITU, so this repository doesn't include them, and Git ignores their
 folder. To download them (about 8 MB), run:
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- ITURHFPropGUI: added the ground below each antenna: poor, average, good, sea water,
+  or from ITU's map of ground conductivities. The program can download or import that
+  map, but doesn't contain it. Average ground gives the same results as before.
+- ITURHFPropGUI: the colours on the map now match the colour scale at night too, and
+  the colours of FT8, CW, RTTY and SSB are easier to tell apart.
+
 ## 14.3-yt1gs.2
 
 - Added [ITURHFPropGUI](docs/gui.md), a program with a map, charts and tables. It is

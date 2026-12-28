@@ -95,6 +95,20 @@ std::string FindSettings(const fs::path& program_folder) {
   return (folder / "gui.ini").string();
 }
 
+// Returns the file for ITU's map of the ground, next to the settings.
+std::string FindGroundMap(const std::string& settings) {
+  if (settings.empty()) return "";
+  return (fs::path(settings).parent_path() / "ground_conductivity.json")
+      .string();
+}
+
+// The program that gets files dropped on the window
+gui::App* drop_target = nullptr;
+
+void DropFiles(GLFWwindow*, int count, const char** paths) {
+  if (drop_target != nullptr && count > 0) drop_target->ImportGround(paths[0]);
+}
+
 // Adds the first font of the list that exists.
 bool AddFont(std::initializer_list<const char*> files) {
   std::error_code error;
@@ -225,7 +239,9 @@ int main(int argc, char* argv[]) {
 
   int result = 0;
   {
-    gui::App app(data);
+    gui::App app(data, FindGroundMap(settings));
+    drop_target = &app;
+    glfwSetDropCallback(window, DropFiles);
     app.RegisterSettings();
     if (!settings.empty()) ImGui::LoadIniSettingsFromDisk(settings.c_str());
     app.ApplyStyle(scale);
@@ -273,6 +289,7 @@ int main(int argc, char* argv[]) {
       ImGui::SaveIniSettingsToDisk(io.IniFilename);
     }
     io.IniFilename = nullptr;
+    drop_target = nullptr;
   }
   ImGui_ImplOpenGL3_Shutdown();
   ImGui_ImplGlfw_Shutdown();

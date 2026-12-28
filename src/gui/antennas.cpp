@@ -16,8 +16,6 @@ namespace {
 
 using Complex = std::complex<double>;
 
-constexpr double kPermittivity = 13.0;   // Average ground, relative
-constexpr double kConductivity = 0.005;  // Average ground, S/m
 constexpr double kRadialLoss = 5.0;  // Loss of the radials of a vertical, ohms
 constexpr double kLightSpeed = 299.792458;  // Metres times MHz
 constexpr double kNoGain = -99.99;          // dBi
@@ -31,8 +29,10 @@ std::pair<Complex, Complex> Fresnel(Complex cos_z, Complex eps) {
           (eps * cos_z - root) / (eps * cos_z + root)};
 }
 
-Complex Ground(double mhz) {
-  return {kPermittivity, -60.0 * (kLightSpeed / mhz) * kConductivity};
+// Returns the complex permittivity of the ground.
+Complex ComplexPermittivity(const Ground& ground, double mhz) {
+  return {ground.permittivity,
+          -60.0 * (kLightSpeed / mhz) * ground.conductivity / 1000.0};
 }
 
 double ToDb(double power) {
@@ -68,10 +68,9 @@ double PowerRatio(double kh, Complex eps) {
 // The pattern of horizontal half-wave elements. `scale` is the power gain of
 // one element in free space. `array` gives the relative power towards a
 // direction from the component of that direction along the boom.
-void FillHorizontal(double mhz, double height, double scale,
+void FillHorizontal(double mhz, double height, Complex eps, double scale,
                     const std::function<double(double)>& array,
                     GainTable* table) {
-  const Complex eps = Ground(mhz);
   const double kh = 2.0 * kPi * height * mhz / kLightSpeed;
   for (int az = 0; az < GainTable::kAzimuths; ++az) {
     std::fill_n(table->Row(az), GainTable::kElevations, kNoGain);
@@ -153,9 +152,8 @@ std::function<double(double)> YagiArray() {
   };
 }
 
-void FillVertical(double mhz, GainTable* table) {
+void FillVertical(Complex eps, GainTable* table) {
   constexpr int kSteps = 400;
-  const Complex eps = Ground(mhz);
   double* row = table->Row(0);
   row[0] = kNoGain;
   for (int el = 1; el < GainTable::kElevations; ++el) {
@@ -204,10 +202,15 @@ bool IsDirectional(AntennaKind kind) {
   return kind != AntennaKind::kVertical && kind != AntennaKind::kIsotropic;
 }
 
+bool NeedsGround(AntennaKind kind) {
+  return kind != AntennaKind::kIsotropic && kind != AntennaKind::kFile;
+}
+
 std::shared_ptr<const GainTable> MakeGainTable(const AntennaChoice& choice,
                                                double mhz) {
   auto table = std::make_shared<GainTable>();
   const double height = std::max(1.0, choice.height);
+  const Complex eps = ComplexPermittivity(choice.ground, mhz);
   AntennaKind kind = choice.kind;
   if (kind == AntennaKind::kYagi && mhz < kYagiFrom) {
     kind = AntennaKind::kDipole;
@@ -215,16 +218,17 @@ std::shared_ptr<const GainTable> MakeGainTable(const AntennaChoice& choice,
   switch (kind) {
     case AntennaKind::kDipole: {
       const double kh = 2.0 * kPi * height * mhz / kLightSpeed;
-      const double ratio = PowerRatio(kh, Ground(mhz));
+      const double ratio = PowerRatio(kh, eps);
       FillHorizontal(
-          mhz, height, 1.6409 / ratio, [](double) { return 1.0; }, table.get());
+          mhz, height, eps, 1.6409 / ratio, [](double) { return 1.0; },
+          table.get());
       break;
     }
     case AntennaKind::kYagi:
-      FillHorizontal(mhz, height, 1.0, YagiArray(), table.get());
+      FillHorizontal(mhz, height, eps, 1.0, YagiArray(), table.get());
       break;
     case AntennaKind::kVertical:
-      FillVertical(mhz, table.get());
+      FillVertical(eps, table.get());
       break;
     case AntennaKind::kIsotropic:
       break;

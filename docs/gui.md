@@ -69,7 +69,7 @@ windows, click to choose the hour and the frequency.
 
 The **Style** menu has five styles: Light, Dark, Vaporwave, Sci-fi and Amber
 terminal. Each one has its own panels, map, colour scale and colours for FT8, CW,
-RTTY and SSB. In each style, colour-blind readers can still tell neighbouring modes
+RTTY and SSB. In each style, colour-blind readers can still tell the modes
 apart.
 
 **Style > Colour scale** uses another scale with the same style. **Screen effects**
@@ -78,14 +78,38 @@ background behind the globe.
 
 ![The Vaporwave style](images/gui_vaporwave.png)
 
+## Ground
+
+The ground below a dipole, Yagi or vertical changes its gain. Choose poor, average or
+good ground, or sea water, for each station. It matters most for a vertical on the
+lower bands. Average ground is the default.
+
+**ITU map** takes the ground from ITU's World Atlas of Ground Conductivities
+(Rec. ITU-R P.832-4) at the place of the station. The map belongs to ITU, so the
+program doesn't contain it. To get it, open **Data > ITU map of the ground**:
+
+- Choose **Accept the licence and download**. This needs the program `curl`, which is
+  part of Windows and macOS.
+- Or download the GeoJSON file from
+  [ITU's page](https://br-geoportal.itu.int/ITU-R/BR-GeoCatalogue/BR-GeoApi/collections/idwm/items/gcmf),
+  then drop it on the window or import it by its path.
+
+The licence is CC BY-NC-ND 3.0 IGO: name ITU as the source, don't use the map
+commercially, and don't share changed versions. The program keeps the map next to its
+settings, as `ground_conductivity.json`. **Remove the map** deletes that file.
+
+The map was made for medium waves, so on shortwave it is only a guide. It has no
+permittivity, so the program estimates that from the conductivity. A place up to
+30 km off the coast has the ground of the coast.
+
 ## Good to know
 
 - Locations are Maidenhead locators (`JN36bf`) or coordinates (`46.22, 6.13`).
 - The frequency can be anything from 1.6 to 30 MHz.
 - The sunspot number is on the old scale that P.533 uses. Multiply numbers
   published since 2015 by 0.6.
-- The dipole, Yagi and vertical stand over average ground. You can also load a
-  VOACAP type 13 file.
+- The dipole, Yagi and vertical stand over the [ground](#ground) that you choose.
+  You can also load a VOACAP type 13 file.
 - The map turns the receiving antenna towards the transmitter at every place.
 - "Open modes" compares the median SNR in 2500 Hz with -20 dB for FT8, -10 dB for
   CW, -5 dB for RTTY and 10 dB for SSB. These are planning values, not limits from

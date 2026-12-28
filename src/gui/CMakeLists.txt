@@ -33,6 +33,7 @@ add_executable(ITURHFPropGUI WIN32
   app.cpp
   coastlines.cpp
   engine.cpp
+  ground.cpp
   main.cpp
   map_view.cpp
   metric.cpp

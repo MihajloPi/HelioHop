@@ -257,25 +257,29 @@ void MapView::Paint(const Key& key, const Circuit& circuit) {
     const float a = static_cast<float>(std::sin(lat * kDegToRad)) * sin_sun;
     const float b = static_cast<float>(std::cos(lat * kDegToRad)) * cos_sun;
     for (int x = 0; x < kWidth; ++x) {
+      // Darker through the twilight, until the Sun is 12 degrees down
+      const float sine = a + b * cos_turn[x];
+      const float night =
+          sine < 0.0f ? std::clamp(-sine / .208f + .12f, 0.0f, 1.0f) : 0.0f;
+      const float shade = 1.0f - .36f * night;
       Color c = is_land_[y * kWidth + x] ? land : sea;
+      c = {c.r * shade, c.g * shade, c.b * shade};
       if (!values.empty()) {
         const int level = MetricLevel(
             key.metric, Between(values, lat, (x + .5) / 4.0 - 180.0));
         if (level >= 0) {
           const Color& field = colors[level];
-          constexpr float kCover = .74f;
-          c = {c.r + (field.r - c.r) * kCover, c.g + (field.g - c.g) * kCover,
-               c.b + (field.b - c.b) * kCover};
+          // Almost solid and with little shadow, to match the colour scale
+          constexpr float kCover = .88f;
+          const float light = 1.0f - .12f * night;
+          c = {c.r + (field.r * light - c.r) * kCover,
+               c.g + (field.g * light - c.g) * kCover,
+               c.b + (field.b * light - c.b) * kCover};
         }
       }
-      // Darker through the twilight, until the Sun is 12 degrees down
-      const float sine = a + b * cos_turn[x];
-      const float light =
-          1.0f - .36f * std::clamp(-sine / .208f + .12f, 0.0f, 1.0f);
-      const float shade = sine < 0.0f ? light : 1.0f;
       pixels[y * kWidth + x] =
-          IM_COL32(static_cast<int>(c.r * shade), static_cast<int>(c.g * shade),
-                   static_cast<int>(c.b * shade), 255);
+          IM_COL32(static_cast<int>(c.r), static_cast<int>(c.g),
+                   static_cast<int>(c.b), 255);
     }
   }
   picture_.Update(kWidth, kHeight, pixels);
@@ -489,6 +493,8 @@ MapView::Clicks MapView::Draw(ImVec2 size,
   for (int i = 0; i <= 120; ++i) {
     places.push_back(Travel(sun, i * 3.0, kPi / 2.0 * kEarthRadius));
   }
+  DrawPath(list, projection, places, ToColor32(theme.path_edge, 170),
+           4.0f * scale);
   DrawPath(list, projection, places, ToColor32(theme.terminator), 2.0f * scale);
 
   // The path between the stations

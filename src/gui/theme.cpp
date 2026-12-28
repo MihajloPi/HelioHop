@@ -6,8 +6,8 @@
 namespace gui {
 namespace {
 
-// The colours of the modes were checked for colour-blind readers: neighbours
-// on the scale stay different.
+// The colours of the modes were checked for colour-blind readers: all four
+// stay different, because any two can touch on the map.
 constexpr Theme kAll[kThemes] = {
     {"Light",  false,    false,
      false,    4.0f,     Backdrop::kNone,
@@ -21,7 +21,7 @@ constexpr Theme kAll[kThemes] = {
      0xd91e1e, 0x257de0},
     {"Dark",   true,     false,
      false,    4.0f,     Backdrop::kNone,
-     false,    0,        {0x8f4fe0, 0x35b6f2, 0xf59a23, 0x2f9e57},
+     false,    0,        {0xa06cf0, 0x35b6f2, 0xffa630, 0x2a9a55},
      0x1b1d21, 0x2a2d33, 0x101114,
      0x44474f, 0xf2f2f2, 0x9a9da5,
      0x4296fa, 0xff8a65, 0xffffff,
@@ -31,7 +31,7 @@ constexpr Theme kAll[kThemes] = {
      0xff4d4d, 0x5aaeff},
     {"Vaporwave", true,     true,
      false,       8.0f,     Backdrop::kSunset,
-     false,       5,        {0x8a63ff, 0xff5fc8, 0xffc15c, 0x1fc8d6},
+     false,       5,        {0x8a63ff, 0xff5fc8, 0xffc15c, 0x00a88f},
      0x1a1036,    0x2d1c58, 0x25134a,
      0x6b3fa8,    0xffe9fb, 0xb79ae0,
      0xff5fc8,    0xffa07a, 0xffffff,
@@ -41,7 +41,7 @@ constexpr Theme kAll[kThemes] = {
      0xff3f8f,    0x2af5ff},
     {"Sci-fi", true,     true,
      true,     0.0f,     Backdrop::kStars,
-     false,    6,        {0x5560ff, 0x35d6ff, 0xff7a3c, 0x8dfa7a},
+     false,    6,        {0x6a5cff, 0x35d6ff, 0xff7a3c, 0xa6f56a},
      0x07131f, 0x0d2536, 0x0a1c2b,
      0x1d5a78, 0xd4f4ff, 0x6fa3b8,
      0x24c8f0, 0xff9466, 0xffffff,
@@ -57,7 +57,7 @@ constexpr Theme kAll[kThemes] = {
      Backdrop::kGrid,
      true,
      7,
-     {0xa8431f, 0xff9d1e, 0xfff0b8, 0x5fae3c},
+     {0xb8452a, 0xff9d1e, 0xffe9a0, 0x2f7f86},
      0x140d04,
      0x2a1b08,
      0x1f1406,
