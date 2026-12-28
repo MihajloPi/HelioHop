@@ -1,9 +1,16 @@
 # Changelog
 
-## Unreleased
+## 14.3-yt1gs.4
 
+- The window program is now called HelioHop, and has a new icon. It was ITURHFPropGUI. It
+  keeps your settings, and shows a splash screen for 3 seconds at the start.
+- The command line programs have new names too: ITURHFProp is now `heliohop-cli`, and
+  ITURNoise is `heliohop-noise`. Change them in your scripts. The options, input files
+  and reports are the same.
+- The packages are called HelioHop too. The Windows installer doesn't remove ITURHFProp:
+  uninstall that one yourself. The `.deb` replaces it.
 - Paths longer than 7000 km are calculated much faster, with the same results. The maps of
-  ITURHFPropGUI take about a thirteenth of the time. The magnetic field, the place on the
+  HelioHop take about a thirteenth of the time. The magnetic field, the place on the
   ionospheric maps and the position of the Sun are no longer calculated again for every
   hour when they don't change.
 

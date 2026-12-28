@@ -1,9 +1,10 @@
-# The window program
+# HelioHop, the window program
 
-ITURHFPropGUI shows the predictions of P.533 on a map, in a chart and in tables.
-It calculates again whenever you change something.
+HelioHop shows the predictions of P.533 on a map, in a chart and in tables.
+It calculates again whenever you change something. The splash screen closes after 3
+seconds, or when you click it or press Esc, Enter or Space.
 
-![ITURHFPropGUI](images/gui.png)
+![HelioHop](images/gui.png)
 
 ## Download
 
@@ -16,24 +17,25 @@ need a GitHub account for that.
 | --- | --- |
 | `…-windows-x64-setup.exe` | Windows 10 or 11, with an installer |
 | `…-windows-x64-portable.zip` | Windows 10 or 11, without installation. Keeps its settings in its own folder |
-| `iturhfprop_…_amd64.deb` | Debian 12, Ubuntu 24.04 or newer: `sudo apt install ./FILE` |
-| `…-linux-x64.tar.gz` | Other Linux systems. Unpack it and run `bin/ITURHFPropGUI` |
+| `heliohop_…_amd64.deb` | Debian 12, Ubuntu 24.04 or newer: `sudo apt install ./FILE` |
+| `…-linux-x64.tar.gz` | Other Linux systems. Unpack it and run `bin/HelioHop` |
 
-The files also contain ITURHFProp, ITURNoise and the data. The Windows files have no
+The files also contain the command line programs heliohop-cli and
+heliohop-noise, and the data. The Windows files have no
 digital signature, so Windows can show a warning when you open them.
 
 ## Build
 
-The program isn't part of the normal build, because CMake downloads two libraries
-for it: [Dear ImGui](https://github.com/ocornut/imgui) (docking version) and
-[GLFW](https://www.glfw.org). You need Git and a graphics driver with OpenGL 3.2.
+The program isn't part of the normal build, because CMake downloads some code
+for it: [Dear ImGui](https://github.com/ocornut/imgui) (docking version),
+[GLFW](https://www.glfw.org) and [stb_image](https://github.com/nothings/stb). You need Git and a graphics driver with OpenGL 3.2.
 
 Windows:
 
 ```
 cmake -S . -B build-gui -A x64 -DITURHFPROP_GUI=ON
 cmake --build build-gui --config Release
-build-gui\bin\Release\ITURHFPropGUI.exe
+build-gui\bin\Release\HelioHop.exe
 ```
 
 Linux needs the headers of the window system first. On Debian and Ubuntu:
@@ -42,7 +44,7 @@ Linux needs the headers of the window system first. On Debian and Ubuntu:
 sudo apt install libgl-dev libwayland-dev libxkbcommon-dev xorg-dev
 cmake -S . -B build-gui -DITURHFPROP_GUI=ON
 cmake --build build-gui
-build-gui/bin/ITURHFPropGUI
+build-gui/bin/HelioHop
 ```
 
 The window has been used on Windows. On Linux, it has only been tested on a virtual
@@ -203,7 +205,9 @@ permittivity, so the program estimates that from the conductivity. A place up to
 | `--ini FILE` | Another settings file |
 | `--screenshot FILE.bmp` | Saves a picture of the window and exits |
 
-The settings are in `%APPDATA%\ITURHFProp\gui.ini` on Windows and in
-`~/.config/iturhfprop/gui.ini` elsewhere. The portable version uses `settings.ini`
+The settings are in `%APPDATA%\HelioHop\gui.ini` on Windows and in
+`~/.config/heliohop/gui.ini` elsewhere. The portable version uses `settings.ini`
 in its own folder, because `portable.txt` is there. Delete the settings file to
 start again.
+Up to 14.3-yt1gs.3, the program was called ITURHFPropGUI. HelioHop copies its settings
+when it starts for the first time.

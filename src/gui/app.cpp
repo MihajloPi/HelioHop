@@ -373,6 +373,7 @@ void App::WriteSettings(ImGuiContext*, ImGuiSettingsHandler* handler,
 
 void App::RegisterSettings() {
   ImGuiSettingsHandler handler;
+  // The first name of the program, so that old settings still work
   handler.TypeName = "ITURHFProp";
   handler.TypeHash = ImHashStr(handler.TypeName);
   handler.ReadOpenFn = OpenSettings;
@@ -748,7 +749,7 @@ void App::DrawMenu() {
         "2. Enter the two locations, or click the map for the receiver.\n"
         "3. Move the time at the bottom, or press Play.");
     ImGui::SeparatorText("About");
-    ImGui::Text("ITURHFProp %s", P533Version());
+    ImGui::Text("HelioHop %s", P533Version());
     ImGui::TextUnformatted(
         "HF predictions by ITU-R P.533, with noise by P.372.\n"
         "Coastlines and borders: Natural Earth.\n"

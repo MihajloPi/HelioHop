@@ -1,4 +1,4 @@
-# Builds ITURHFPropGUI and the command line programs as packages.
+# Builds HelioHop and the command line programs as packages.
 #
 # The files are at the bottom of the page of each run, under "Artifacts". A tag
 # like v14.3-yt1gs.1 also makes a draft release with the files, to check and
@@ -44,12 +44,12 @@ jobs:
       run: |
         $ErrorActionPreference = 'Stop'
         function Test-Folder($folder) {
-          foreach ($file in 'ITURHFPropGUI.exe', 'ITURHFProp.exe',
+          foreach ($file in 'HelioHop.exe', 'heliohop-cli.exe',
                    'share\iturhfprop\data\ionos12.bin') {
             if (-not (Test-Path "$folder\$file")) { throw "No $folder\$file" }
           }
-          & "$folder\ITURHFProp.exe" -v
-          if ($LASTEXITCODE) { throw "ITURHFProp: $LASTEXITCODE" }
+          & "$folder\heliohop-cli.exe" -v
+          if ($LASTEXITCODE) { throw "heliohop-cli: $LASTEXITCODE" }
         }
         Expand-Archive build\packages\*-portable.zip portable
         $folder = (Get-ChildItem portable -Directory).FullName
@@ -59,8 +59,8 @@ jobs:
         $setup = (Get-Item build\packages\*-setup.exe).FullName
         $run = Start-Process $setup /S -Wait -PassThru
         if ($run.ExitCode) { throw "Installer: $($run.ExitCode)" }
-        Test-Folder "$env:ProgramFiles\ITURHFProp"
-        if (Test-Path "$env:ProgramFiles\ITURHFProp\portable.txt") {
+        Test-Folder "$env:ProgramFiles\HelioHop"
+        if (Test-Path "$env:ProgramFiles\HelioHop\portable.txt") {
           throw 'The installed program must not be portable'
         }
     - uses: actions/upload-artifact@v7
@@ -105,20 +105,20 @@ jobs:
       run: |
         mkdir /tmp/unpacked
         tar -xzf build/packages/*.tar.gz -C /tmp/unpacked --strip-components=1
-        /tmp/unpacked/bin/ITURHFProp -v
+        /tmp/unpacked/bin/heliohop-cli -v
         mv ITURHFProp/Data /tmp/hidden  # It must use its own data.
         cd /
         xvfb-run -a -s '-screen 0 1600x1000x24' \
-          /tmp/unpacked/bin/ITURHFPropGUI --screenshot /tmp/tar.bmp
+          /tmp/unpacked/bin/HelioHop --screenshot /tmp/tar.bmp
         test -s /tmp/tar.bmp
     - name: Test the .deb
       run: |
         dpkg-deb --info build/packages/*.deb
         apt-get install -y ./build/packages/*.deb
         cd /
-        ITURHFProp -v
+        heliohop-cli -v
         xvfb-run -a -s '-screen 0 1600x1000x24' \
-          ITURHFPropGUI --screenshot "$GITHUB_WORKSPACE/linux-window.bmp"
+          HelioHop --screenshot "$GITHUB_WORKSPACE/linux-window.bmp"
         test -s "$GITHUB_WORKSPACE/linux-window.bmp"
     - uses: actions/upload-artifact@v7
       with:
@@ -154,5 +154,5 @@ jobs:
         TAG: ${{ github.ref_name }}
       run: >
         gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft
-        --title "ITURHFProp ${TAG#v}" --generate-notes
+        --title "HelioHop ${TAG#v}" --generate-notes
         files/*-portable.zip files/*-setup.exe files/*.deb files/*.tar.gz

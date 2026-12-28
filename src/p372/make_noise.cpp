@@ -112,7 +112,7 @@ int MakeNoise(int month, int hour, double lat, double lng, double freq,
     std::sprintf(outputfile, "MakeNoiseOut.txt");
     fp = std::fopen(outputfile, "w");
     if (fp == nullptr) {
-      std::printf("ITURNoise: Error: Can't open output file %s (%s)\n",
+      std::printf("heliohop-noise: Error: Can't open output file %s (%s)\n",
                   outputfile, std::strerror(errno));
       return kRtnErrMnCantOpenFile;
     }

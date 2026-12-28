@@ -28,7 +28,24 @@ target_include_directories(imgui SYSTEM PUBLIC
   ${imgui_SOURCE_DIR}/misc/cpp)
 target_link_libraries(imgui PUBLIC glfw ${CMAKE_DL_LIBS})
 
-add_executable(ITURHFPropGUI WIN32
+# For the splash screen: one file to read a .jpg, and the picture as C++.
+set(generated ${CMAKE_CURRENT_BINARY_DIR}/generated)
+file(DOWNLOAD
+  https://raw.githubusercontent.com/nothings/stb/21866938dc8288aec83f31bb02e655a0d3847cd7/stb_image.h
+  ${generated}/stb/stb_image.h
+  EXPECTED_HASH SHA256=dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020)
+set(splash ${PROJECT_SOURCE_DIR}/packaging/splash.jpg)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${splash})
+file(READ ${splash} bytes HEX)
+string(REGEX REPLACE "(................................)" "\\1\n" bytes "${bytes}")
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," bytes "${bytes}")
+file(CONFIGURE OUTPUT ${generated}/splash_picture.h CONTENT
+"// Made by CMake from packaging/splash.jpg
+constexpr unsigned char kSplashPicture[] = {
+${bytes}};
+")
+
+add_executable(HelioHop WIN32
   antennas.cpp
   app.cpp
   coastlines.cpp
@@ -40,18 +57,21 @@ add_executable(ITURHFPropGUI WIN32
   metric.cpp
   place.cpp
   profile_view.cpp
+  splash.cpp
   texture.cpp
   theme.cpp)
-target_compile_definitions(ITURHFPropGUI PRIVATE
+target_compile_definitions(HelioHop PRIVATE
   GUI_SOURCE_DATA="${PROJECT_SOURCE_DIR}/ITURHFProp/Data"
   GUI_INSTALLED_DATA="${CMAKE_INSTALL_FULL_DATADIR}/iturhfprop/data")
-target_link_libraries(ITURHFPropGUI PRIVATE P533 imgui Threads::Threads)
+target_include_directories(HelioHop PRIVATE ${generated})
+target_include_directories(HelioHop SYSTEM PRIVATE ${generated}/stb)
+target_link_libraries(HelioHop PRIVATE P533 imgui Threads::Threads)
 if(MSVC)
-  target_sources(ITURHFPropGUI PRIVATE
-    ${PROJECT_SOURCE_DIR}/packaging/iturhfprop.manifest
-    ${PROJECT_SOURCE_DIR}/packaging/iturhfprop.rc)
-  target_compile_options(ITURHFPropGUI PRIVATE /utf-8)
-  target_link_options(ITURHFPropGUI PRIVATE /ENTRY:mainCRTStartup)
+  target_sources(HelioHop PRIVATE
+    ${PROJECT_SOURCE_DIR}/packaging/heliohop.manifest
+    ${PROJECT_SOURCE_DIR}/packaging/heliohop.rc)
+  target_compile_options(HelioHop PRIVATE /utf-8)
+  target_link_options(HelioHop PRIVATE /ENTRY:mainCRTStartup)
 endif()
-install(TARGETS ITURHFPropGUI
+install(TARGETS HelioHop
   RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT Runtime)

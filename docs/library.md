@@ -88,7 +88,7 @@ int main(int argc, char* argv[]) {
 Each function has its own success code, such as `kRtnP533Ok`, and success is
 never 0. The error codes are in [Output](output.md#return-codes).
 
-ITURHFProp is a complete example. See `RunITURHFProp()` in
+heliohop-cli is a complete example. See `RunITURHFProp()` in
 `src/iturhfprop/iturhfprop.cpp`.
 
 ## Useful functions

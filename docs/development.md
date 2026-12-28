@@ -7,7 +7,7 @@
 | `include` | Public headers |
 | `src/p372`, `src/p533` | The libraries |
 | `src/iturhfprop`, `src/iturnoise` | The programs |
-| `src/gui` | [ITURHFPropGUI](gui.md), only built with `ITURHFPROP_GUI=ON` |
+| `src/gui` | [HelioHop](gui.md), only built with `ITURHFPROP_GUI=ON` |
 | `ITURHFProp/Data` | Coefficients, ionospheric maps and antenna patterns |
 | `ITURHFProp/Bin` | Sample inputs and their reference outputs |
 | `ITURHFProp/D1` | Comparison with the D1 measurements |
@@ -122,15 +122,15 @@ Known problems, which are older than the current layout:
 | `tools/noise_driver.cpp` | A minimal program that calls P372 |
 | `tools/read_coeff` | Reads arrays from the `COEFFnnW.txt` files |
 | `tools/download_ground_conductivity.py` | Downloads the [ground conductivities](#ground-conductivity-data) from ITU |
-| `tools/AtmosPlots/make_p372_figs.py` | Draws the [P.372 figures](iturnoise.md#figures-of-p372) |
-| `tools/AtmosPlots/parse_40deg.py` | Lists the atmospheric noise at 40° latitude from ITURNoise output |
+| `tools/AtmosPlots/make_p372_figs.py` | Draws the [P.372 figures](heliohop-noise.md#figures-of-p372) |
+| `tools/AtmosPlots/parse_40deg.py` | Lists the atmospheric noise at 40° latitude from heliohop-noise output |
 | `tools/AtmosPlots/read_coeff_files.py` | Prints the fakp table of the coefficient files |
 
 ### Ground conductivity data
 
 ITU's World Atlas of Ground Conductivities (Rec. ITU-R P.832-4) is useful for
-ground-wave calculations on longwave and mediumwave. ITURHFProp doesn't use it, but
-[ITURHFPropGUI](gui.md#ground) can. The
+ground-wave calculations on longwave and mediumwave. heliohop-cli doesn't use it, but
+[HelioHop](gui.md#ground) can. The
 data belong to ITU, so this repository doesn't include them, and Git ignores their
 folder. To download them (about 8 MB), run:
 

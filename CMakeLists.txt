@@ -5,7 +5,7 @@ project(ITURHFProp VERSION 14.3 LANGUAGES CXX
 include(GNUInstallDirs)
 include(CTest)
 
-option(ITURHFPROP_GUI "Build ITURHFPropGUI. Downloads Dear ImGui and GLFW" OFF)
+option(ITURHFPROP_GUI "Build HelioHop, the window program. Downloads Dear ImGui and GLFW" OFF)
 
 get_property(multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if(NOT multi_config AND NOT CMAKE_BUILD_TYPE)
@@ -73,6 +73,8 @@ target_link_libraries(P533 PUBLIC P372)
 target_link_libraries(ITURHFProp PRIVATE P533)
 target_link_libraries(ITURNoise PRIVATE P372)
 
+set_target_properties(ITURHFProp PROPERTIES OUTPUT_NAME heliohop-cli)
+set_target_properties(ITURNoise PROPERTIES OUTPUT_NAME heliohop-noise)
 if(NOT WIN32)
   set_target_properties(P372 PROPERTIES OUTPUT_NAME p372)
   set_target_properties(P533 PROPERTIES OUTPUT_NAME p533)
@@ -93,7 +95,7 @@ install(DIRECTORY ITURHFProp/Data/ DESTINATION ${CMAKE_INSTALL_DATADIR}/iturhfpr
   FILES_MATCHING PATTERN "*.txt" PATTERN "*.bin" PATTERN "*.BIN"
   PATTERN "Antenna" EXCLUDE)
 if(NOT WIN32)
-  install(FILES docs/ITURHFProp.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1
+  install(FILES docs/heliohop-cli.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1
     COMPONENT Runtime)
 endif()
 add_subdirectory(packaging)

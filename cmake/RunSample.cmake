@@ -7,7 +7,7 @@ file(REMOVE ${out})
 execute_process(COMMAND ${EXE} ${SAMPLE}.in ${out}
   WORKING_DIRECTORY ${SAMPLE_DIR} RESULT_VARIABLE rc OUTPUT_VARIABLE log ERROR_VARIABLE log)
 if(NOT rc EQUAL 0 OR NOT EXISTS ${out})
-  message(FATAL_ERROR "ITURHFProp failed (${rc}):\n${log}")
+  message(FATAL_ERROR "heliohop-cli failed (${rc}):\n${log}")
 endif()
 
 function(normalized file var)

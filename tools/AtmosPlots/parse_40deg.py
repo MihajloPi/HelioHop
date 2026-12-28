@@ -1,6 +1,6 @@
 """Lists the atmospheric noise at 40 degrees latitude.
 
-The argument is a file with the full output of ITURNoise.
+The argument is a file with the full output of heliohop-noise.
 """
 
 import sys

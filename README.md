@@ -1,4 +1,6 @@
-# ITURHFProp
+<img src="packaging/heliohop.png" alt="HelioHop" width="160">
+
+# HelioHop
 
 See where your shortwave signal goes. Give it two places and your station, and it
 predicts how strong the signal will be on each band, at every hour, and how often the
@@ -13,19 +15,22 @@ The predictions come from two ITU-R Recommendations:
   ratio and reliability)
 - **P.372**: radio noise (atmospheric, man-made and galactic)
 
-> **This is version 14.3-yt1gs.3, a fork of ITU-R 14.3, and its results differ.**
+> **This is version 14.3-yt1gs.4, a fork of ITU-R 14.3, and its results differ.**
 > It isn't an ITU release. It corrects the time of day in several calculations, mainly
 > the position of the Sun. On 80 and 40 m, signals now fade and return about an hour
 > earlier. See the [changelog](CHANGELOG.md) and the
 > [comparison with VOACAP](docs/comparison.md).
 
-## The window program
+## HelioHop, the window program
 
 Download it for Windows or Linux from the
 [releases](https://github.com/MihajloPi/ITU-R-HF/releases). There is an installer, a
 portable `.zip`, a `.deb` and a `.tar.gz`.
 
 ![A tour of the program](docs/images/tour.gif)
+
+[Watch the tour as a video](https://github.com/MihajloPi/ITU-R-HF/releases/download/v14.3-yt1gs.4/HelioHop-tour.mp4)
+(1 min 41 s, no sound).
 
 - **Bands:** click amateur and broadcast bands, or add any frequencies.
 - **Maps:** flat, globe or azimuthal, with the night and the sunrise line.
@@ -37,9 +42,14 @@ portable `.zip`, a `.deb` and a `.tar.gz`.
 - **Stations:** locators or coordinates, several antennas, and the ground below them.
 - **Styles:** Light, Dark, Vaporwave, Sci-fi and Amber terminal.
 
+| | |
+| --- | --- |
+| ![Splash screen](docs/images/gui_splash.png) The splash screen | ![Open modes](docs/images/gui_modes.png) Which modes are open on 15 m |
+| ![Globe](docs/images/gui_globe.png) Reliability on the globe, in the Dark style | ![Azimuthal map](docs/images/gui_scifi.png) SNR on an azimuthal map, in the Sci-fi style |
+
 The [guide](docs/gui.md) explains every window and how to build the program.
 
-## The command line program
+## heliohop-cli, the command line program
 
 It reads an input file and writes a report, for scripts and exact comparisons.
 
@@ -51,7 +61,7 @@ Windows, with Visual Studio 2022 or its Build Tools:
 cmake -S . -B build -A x64
 cmake --build build --config Release
 cd ITURHFProp\Bin
-..\..\build\bin\Release\ITURHFProp.exe moscow_201805_10_31_B4.in my_test.out
+..\..\build\bin\Release\heliohop-cli.exe moscow_201805_10_31_B4.in my_test.out
 ```
 
 Linux and macOS:
@@ -60,7 +70,7 @@ Linux and macOS:
 cmake -S . -B build
 cmake --build build
 cd ITURHFProp/Bin
-../../build/bin/ITURHFProp moscow_201805_10_31_B4.in my_test.out
+../../build/bin/heliohop-cli moscow_201805_10_31_B4.in my_test.out
 ```
 
 `my_test.out` now holds the predictions from Moscow to Birmingham for every second
@@ -76,14 +86,14 @@ the `ITURHFProp/Data` folder, because the program reads its data from there.
 | --- | --- |
 | [Input file](docs/input_file.md) | Every setting, with its unit, limits and default |
 | [Output](docs/output.md) | Command line options, report columns and return codes |
-| [Window program](docs/gui.md) | ITURHFPropGUI, with maps, charts and the vertical profile |
+| [Window program](docs/gui.md) | HelioHop, with maps, charts and the vertical profile |
 | [Comparison with VOACAP](docs/comparison.md) | Graphs and tables for 100 cities on eight bands |
-| [ITURNoise](docs/iturnoise.md) | The noise program and the figures of P.372 |
+| [heliohop-noise](docs/heliohop-noise.md) | The noise program and the figures of P.372 |
 | [Library](docs/library.md) | Using P533 and P372 in your own C++ program |
 | [Development](docs/development.md) | Source layout, code style, tests and known problems |
 | [Changelog](CHANGELOG.md) | Release notes |
 
-`man ITURHFProp` shows the manual page after installation on Linux and macOS.
+`man heliohop-cli` shows the manual page after installation on Linux and macOS.
 
 ## Building
 
@@ -92,8 +102,8 @@ shared libraries of this project.
 
 | Program or library | Purpose |
 | --- | --- |
-| `ITURHFProp` | Reads an input file, runs P.533 and writes a report |
-| `ITURNoise` | Calculates the P.372 noise for one place and time |
+| `heliohop-cli` | Reads an input file, runs P.533 and writes a report |
+| `heliohop-noise` | Calculates the P.372 noise for one place and time |
 | `P533` | C++ library with the P.533 model |
 | `P372` | C++ library with the P.372 model |
 

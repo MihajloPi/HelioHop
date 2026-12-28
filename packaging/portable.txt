@@ -1,2 +1,2 @@
-While this file is next to ITURHFPropGUI, the program keeps its settings in
+While this file is next to HelioHop, the program keeps its settings in
 settings.ini in this folder. Delete the file to use the folder of the user.

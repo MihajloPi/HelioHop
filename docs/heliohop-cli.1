@@ -1,21 +1,21 @@
-.\" View this page with: man ./docs/ITURHFProp.1
+.\" View this page with: man ./docs/heliohop-cli.1
 .\" The original page was written by James Watson, using material from the
 .\" README written by Chris Behm.
-.TH ITURHFPROP 1 "December 2026" "ITURHFProp 14.3-yt1gs.3" "User Commands"
+.TH HELIOHOP-CLI 1 "December 2026" "HelioHop 14.3-yt1gs.4" "User Commands"
 .SH NAME
-ITURHFProp \- predict the performance of HF radio circuits
+heliohop\-cli \- predict the performance of HF radio circuits
 .SH SYNOPSIS
-.B ITURHFProp
+.B heliohop\-cli
 .RB [ \-c ]
 .RB [ \-s ]
 .RB [ \-t ]
 .I input-file
 .RI [ output-file ]
 .br
-.B ITURHFProp
+.B heliohop\-cli
 .BR \-h " | " \-v
 .SH DESCRIPTION
-.B ITURHFProp
+.B heliohop\-cli
 predicts the usable frequencies, signal levels and reliability of analogue and
 digital HF radio circuits. It uses the methods of Recommendations ITU-R P.533
 and P.372.
@@ -71,5 +71,5 @@ in the input file to this folder, including the slash at the end.
 Run a prediction without progress messages:
 .PP
 .RS
-ITURHFProp \-s mypath.in mypath.out
+heliohop\-cli \-s mypath.in mypath.out
 .RE

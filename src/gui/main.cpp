@@ -1,6 +1,6 @@
-// ITURHFPropGUI - HF predictions in a window.
+// HelioHop - HF predictions in a window.
 //
-//   ITURHFPropGUI [--data FOLDER] [--ini FILE] [--screenshot FILE.bmp]
+//   HelioHop [--data FOLDER] [--ini FILE] [--screenshot FILE.bmp]
 //
 // --data is the folder with the coefficient files. --ini is the settings file.
 // --screenshot saves a picture of the window after the calculations and exits.
@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <initializer_list>
+#include <memory>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -19,6 +20,7 @@
 #include "imgui.h"
 #include "imgui_impl_glfw.h"
 #include "imgui_impl_opengl3.h"
+#include "splash.h"
 #include "texture.h"
 
 #if defined(_WIN32)
@@ -71,6 +73,17 @@ std::string FindData(fs::path folder) {
   return "";
 }
 
+// Copies the settings of the program from before it was called HelioHop.
+void CopyOldSettings(const fs::path& from, const fs::path& to) {
+  std::error_code error;
+  for (const char* file : {"gui.ini", "ground_conductivity.json"}) {
+    if (fs::exists(from / file, error)) {
+      fs::copy_file(from / file, to / file, fs::copy_options::skip_existing,
+                    error);
+    }
+  }
+}
+
 // Returns the settings file, or an empty string. It is in the folder of the
 // user, or next to a portable program.
 std::string FindSettings(const fs::path& program_folder) {
@@ -80,18 +93,23 @@ std::string FindSettings(const fs::path& program_folder) {
   }
 #if defined(_WIN32)
   const char* base = std::getenv("APPDATA");
-  const fs::path folder = base == nullptr ? "" : fs::path(base) / "ITURHFProp";
+  const fs::path parent = base == nullptr ? "" : fs::path(base);
+  const char* const names[] = {"HelioHop", "ITURHFProp"};
 #else
   const char* config = std::getenv("XDG_CONFIG_HOME");
   const char* home = std::getenv("HOME");
-  const fs::path folder =
-      config != nullptr && *config != '\0' ? fs::path(config) / "iturhfprop"
-      : home != nullptr ? fs::path(home) / ".config" / "iturhfprop"
-                        : "";
+  const fs::path parent = config != nullptr && *config != '\0'
+                              ? fs::path(config)
+                          : home != nullptr ? fs::path(home) / ".config"
+                                            : "";
+  const char* const names[] = {"heliohop", "iturhfprop"};
 #endif
-  if (folder.empty()) return "";
-  fs::create_directories(folder, error);
+  if (parent.empty()) return "";
+  const fs::path folder = parent / names[0];
+  // Only the first time, so that deleting the settings starts again.
+  const bool is_new = fs::create_directories(folder, error);
   if (error) return "";
+  if (is_new) CopyOldSettings(parent / names[1], folder);
   return (folder / "gui.ini").string();
 }
 
@@ -151,7 +169,14 @@ void ShowWindow(GLFWwindow* window, const gui::WindowSize& size, float scale) {
   if (most_height > 0) height = std::min(height, most_height);
   glfwSetWindowSize(window, width, height);
   if (size.maximized) glfwMaximizeWindow(window);
-  glfwShowWindow(window);
+  // Start with the colour of the splash screen. Otherwise the window is white
+  // until the first frame.
+  for (int i = 0; i < 2; ++i) {
+    glfwGetFramebufferSize(window, &width, &height);
+    gui::ClearScreen(width, height, gui::Splash::kBackground);
+    glfwSwapBuffers(window);
+    if (i == 0) glfwShowWindow(window);
+  }
 }
 
 gui::WindowSize GetSize(GLFWwindow* window, const gui::App& app, float scale) {
@@ -168,8 +193,16 @@ gui::WindowSize GetSize(GLFWwindow* window, const gui::App& app, float scale) {
   return size;
 }
 
+// Returns whether the user wants to go on without the splash screen.
+bool WantsToSkip(GLFWwindow* window) {
+  for (const int key : {GLFW_KEY_ESCAPE, GLFW_KEY_ENTER, GLFW_KEY_SPACE}) {
+    if (glfwGetKey(window, key) == GLFW_PRESS) return true;
+  }
+  return glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+}
+
 int Fail(const std::string& message) {
-  std::fprintf(stderr, "ITURHFPropGUI: %s\n", message.c_str());
+  std::fprintf(stderr, "HelioHop: %s\n", message.c_str());
   return 1;
 }
 
@@ -187,7 +220,7 @@ int main(int argc, char* argv[]) {
                                                     : nullptr;
     if (value == nullptr || i + 1 == argc) {
       return Fail(
-          "Usage: ITURHFPropGUI [--data FOLDER] [--ini FILE] "
+          "Usage: HelioHop [--data FOLDER] [--ini FILE] "
           "[--screenshot FILE.bmp]");
     }
     *value = argv[++i];
@@ -210,6 +243,10 @@ int main(int argc, char* argv[]) {
   glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
   glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 2);
   glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+  // The desktop finds the icon with these names.
+  glfwWindowHintString(GLFW_WAYLAND_APP_ID, "heliohop");
+  glfwWindowHintString(GLFW_X11_CLASS_NAME, "heliohop");
+  glfwWindowHintString(GLFW_X11_INSTANCE_NAME, "heliohop");
   // It is shown when its size is known from the settings.
   glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
   const float scale =
@@ -218,7 +255,7 @@ int main(int argc, char* argv[]) {
           : 1.0f;
   GLFWwindow* window = glfwCreateWindow(static_cast<int>(1500 * scale),
                                         static_cast<int>(900 * scale),
-                                        "ITURHFProp", nullptr, nullptr);
+                                        "HelioHop", nullptr, nullptr);
   if (window == nullptr) {
     glfwTerminate();
     return Fail("Can't open a window with OpenGL 3.2.");
@@ -249,18 +286,29 @@ int main(int argc, char* argv[]) {
     ImGui_ImplGlfw_InitForOpenGL(window, true);
     ImGui_ImplOpenGL3_Init("#version 150");
 
+    std::unique_ptr<gui::Splash> splash;
+    if (screenshot.empty()) splash = std::make_unique<gui::Splash>();
     int still_frames = 0;
     while (!glfwWindowShouldClose(window)) {
       // Without a calculation, wait for the user.
-      if (app.Busy() || !screenshot.empty()) {
+      if (app.Busy() || splash != nullptr || !screenshot.empty()) {
         glfwWaitEventsTimeout(1.0 / 60.0);
       } else {
         glfwWaitEventsTimeout(.25);
       }
       ImGui_ImplOpenGL3_NewFrame();
       ImGui_ImplGlfw_NewFrame();
+      if (splash != nullptr) {
+        // Clicks and keys are for the splash screen, not for the windows below.
+        io.ClearEventsQueue();
+        if (WantsToSkip(window)) splash->Skip();
+      }
       ImGui::NewFrame();
       app.DrawFrame();
+      if (splash != nullptr) {
+        splash->Draw(scale);
+        if (!splash->visible()) splash.reset();
+      }
       if (screenshot.empty()) app.set_window_size(GetSize(window, app, scale));
       ImGui::Render();
       int width = 0;

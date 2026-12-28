@@ -1,9 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=ITURHFProp
+Name=HelioHop
 Comment=Shortwave radio predictions by ITU-R P.533
-Exec=ITURHFPropGUI
-Icon=iturhfprop
+Exec=HelioHop
+Icon=heliohop
+StartupWMClass=heliohop
 Terminal=false
 Categories=HamRadio;Science;
 Keywords=radio;shortwave;propagation;HF;MUF;

@@ -1,7 +1,7 @@
-# Running ITURHFProp and reading its output
+# Running heliohop-cli and reading its output
 
 ```
-ITURHFProp [options] input-file [output-file]
+heliohop-cli [options] input-file [output-file]
 ```
 
 | Option | Effect |
@@ -93,7 +93,7 @@ The program returns 0 if it succeeds, and also after `-h`, `-v` or an unknown
 option. Otherwise it returns one of the codes below. If the input file doesn't
 exist, it waits for Enter before it ends.
 
-### ITURHFProp
+### heliohop-cli
 
 | Code | Problem |
 | --- | --- |

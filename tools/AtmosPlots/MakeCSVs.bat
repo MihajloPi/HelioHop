@@ -1,1 +1,1 @@
-ITURNoise "C:\\Users\\behm\\Documents\\GitHub\\ITU-R-HF\\ITURHFProp\\Data"
+heliohop-noise "C:\\Users\\behm\\Documents\\GitHub\\ITU-R-HF\\ITURHFProp\\Data"

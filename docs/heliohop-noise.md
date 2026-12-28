@@ -1,18 +1,18 @@
-# ITURNoise
+# heliohop-noise
 
-ITURNoise calculates the radio noise of Recommendation ITU-R P.372. It has two
+heliohop-noise calculates the radio noise of Recommendation ITU-R P.372. It has two
 modes.
 
 ## Noise for one place and time
 
 ```
-ITURNoise month hour frequency latitude longitude man-made-noise data-path [print-flag]
+heliohop-noise month hour frequency latitude longitude man-made-noise data-path [print-flag]
 ```
 
 For example, for January at 14 UTC on 1 MHz, at 40° N 165° E in a city:
 
 ```
-ITURNoise 1 14 1.0 40.0 165.0 0 "ITURHFProp/Data"
+heliohop-noise 1 14 1.0 40.0 165.0 0 "ITURHFProp/Data"
 ```
 
 | Argument | Value |
@@ -65,11 +65,11 @@ exist.
 
 ## Figures of P.372
 
-With the data path as its only argument, ITURNoise creates the data for Figures
+With the data path as its only argument, heliohop-noise creates the data for Figures
 13 to 36 of P.372:
 
 ```
-ITURNoise "ITURHFProp/Data"
+heliohop-noise "ITURHFProp/Data"
 ```
 
 It writes 72 CSV files to `P372_figures` in the current folder and returns 90.

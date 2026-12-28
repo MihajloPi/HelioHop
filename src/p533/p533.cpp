@@ -295,7 +295,7 @@ int P533(PathData* path) {
 //
 //    SUBROUTINES
 //      None
-const char* P533Version() { return "14.3-yt1gs.3"; }
+const char* P533Version() { return "14.3-yt1gs.4"; }
 
 // P533CompileTime() - Returns the compile time of the P533 library
 //

@@ -89,7 +89,7 @@ int main(int argc, char* argv[]) {
         iturhfp.header = false;
         break;
       case 'v':  // Version - Display version and Exit
-        std::printf("ITURHFProp Version: %s (%s)\n", iturhfp.p533_ver,
+        std::printf("heliohop-cli Version: %s (%s)\n", iturhfp.p533_ver,
                     __DATE__);
         std::printf("P533 Version: %s\n", iturhfp.p533_ver);
         return kRtnMainOk;
@@ -211,7 +211,7 @@ int main(int argc, char* argv[]) {
   retval = RunITURHFProp(&path, &iturhfp);
   if (retval != kRtnIturhfpropOk) {
     std::printf(" path hour %d\n", path.hour);
-    std::printf("Main: Error %d from ITURHFProp\n", retval);
+    std::printf("Main: Error %d from heliohop-cli\n", retval);
     return retval;
   }
 
@@ -399,7 +399,8 @@ static void PrintHelp() {
       "\t\t-s Silent Mode: Supresses display output except for error\n");
   std::printf("\t\t   messages\n");
   std::printf("\t\t-t Table: Print only the CSV table to the output file.\n");
-  std::printf("\t\t-v Version: Displays the version of ITURHFProp and P533\n");
+  std::printf(
+      "\t\t-v Version: Displays the version of heliohop-cli and P533\n");
   std::printf("\n");
   std::printf("\tInput File\n");
   std::printf(

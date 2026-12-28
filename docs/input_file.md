@@ -1,6 +1,6 @@
 # Input file
 
-An ITURHFProp input file is a text file with one setting on each line: the name,
+A heliohop-cli input file is a text file with one setting on each line: the name,
 a space and the value. The settings can be in any order.
 
 ```

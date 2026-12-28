@@ -1,6 +1,6 @@
 """Draws Figures 13a to 36c of ITU-R Recommendation P.372.
 
-Reads the CSV files that ITURNoise writes when its only argument is the path of
+Reads the CSV files that heliohop-noise writes when its only argument is the path of
 the coefficient files.
 """
 
@@ -403,8 +403,8 @@ def make_p372_figures():
         print('bcsvfilepath: ' + bcsvfilepath)
         print('ccsvfilepath: ' + ccsvfilepath)
         print(
-            '\nRun ITURNoise.exe in Mode 2 to produce atmospheric figure data.')
-        print('From the command prompt, run: ITURNoise.exe "path' +
+            '\nRun heliohop-noise.exe in Mode 2 to produce atmospheric figure data.')
+        print('From the command prompt, run: heliohop-noise.exe "path' +
               os.path.sep + 'to' + os.path.sep + 'CCIV' + os.path.sep + 'data"')
         print('Exiting...')
 

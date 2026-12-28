@@ -60,7 +60,7 @@ static void FindVd(double freq, double c[5], double d[5], double* v_d,
 //   OUTPUT
 //     The output is printed to stdout depending on the print flag
 //
-//   Example: ITURNoise 1 14 1.0 40.0 165.0 0 "G:\\User\\Data"
+//   Example: heliohop-noise 1 14 1.0 40.0 165.0 0 "G:\\User\\Data"
 //            Calculation made for January 14th hour (UTC)
 //            at 40 degrees North and 165 degrees East
 //
@@ -140,7 +140,7 @@ int main(int argc, char* argv[]) {
   if (argc > 6) {
     month = std::atoi(argv[1]) - 1;
     if ((month < 0) || (month > 11)) {
-      std::printf("ITURNoise: Error: Month (%d) Out of Range (1 to 12) ",
+      std::printf("heliohop-noise: Error: Month (%d) Out of Range (1 to 12) ",
                   month + 1);
       return kRtnErrMonth;
     }
@@ -148,7 +148,7 @@ int main(int argc, char* argv[]) {
     hour = std::atoi(argv[2]) - 1;
     if ((hour < 0) || (hour > 23)) {
       std::printf(
-          "ITURNoise: Error: Hour (%d (UTC)) Out of Range (1 to 24 UTC) ",
+          "heliohop-noise: Error: Hour (%d (UTC)) Out of Range (1 to 24 UTC) ",
           hour + 1);
       return kRtnErrMonth;
     }
@@ -156,7 +156,8 @@ int main(int argc, char* argv[]) {
     freq = std::atof(argv[3]);
     if ((freq < 0.01) || (freq > 30)) {
       std::printf(
-          "ITURNoise: Error: Frequency (%5.4f (MHz)) Out of Range (0.01 to 30 "
+          "heliohop-noise: Error: Frequency (%5.4f (MHz)) Out of Range (0.01 "
+          "to 30 "
           "MHz) ",
           freq);
       return kRtnErrMonth;
@@ -165,7 +166,8 @@ int main(int argc, char* argv[]) {
     lat = std::atof(argv[4]);
     if ((lat < -90.0) || (lat > 90.0)) {
       std::printf(
-          "ITURNoise: Error: Latitude (%5.4f (degrees)) Out of Range (-90 to "
+          "heliohop-noise: Error: Latitude (%5.4f (degrees)) Out of Range (-90 "
+          "to "
           "90 degrees) ",
           lat);
       return kRtnErrMonth;
@@ -176,7 +178,8 @@ int main(int argc, char* argv[]) {
     lng = std::atof(argv[5]);
     if ((lng < -180.0) || (lng > 180.0)) {
       std::printf(
-          "ITURNoise: Error: Longitude (%5.4f (degrees)) Out of Range (-180 to "
+          "heliohop-noise: Error: Longitude (%5.4f (degrees)) Out of Range "
+          "(-180 to "
           "180 degrees) ",
           lng);
       return kRtnErrMonth;
@@ -188,7 +191,7 @@ int main(int argc, char* argv[]) {
 
     std::sprintf(&datafilepath[0], "%s" PATHSEP, argv[7]);
     if (stat(datafilepath, &sb)) {  // Check to see if the directory exists
-      std::printf("ITURNoise: Error: Data file path %s does not exist\n",
+      std::printf("heliohop-noise: Error: Data file path %s does not exist\n",
                   datafilepath);
       return kRtnErrBadDataFilePath;
     }
@@ -244,7 +247,8 @@ int main(int argc, char* argv[]) {
     }
   } else {
     std::printf(
-        "ITURNoise: ERROR: Insufficient number (%d) of command line arguments, "
+        "heliohop-noise: ERROR: Insufficient number (%d) of command line "
+        "arguments, "
         "7 required.\n",
         argc);
     std::printf("\n");
@@ -259,7 +263,7 @@ int main(int argc, char* argv[]) {
 static void MakeDirectory(const char* path) {
   const std::string command = std::string(MKDIR " ") + path;
   if (std::system(command.c_str()) != 0) {
-    std::printf("ITURNoise: Can't create directory %s\n", path);
+    std::printf("heliohop-noise: Can't create directory %s\n", path);
   }
 }
 
@@ -361,7 +365,7 @@ static int RunAtmosNoiseMonths(char* datafilepath) {
   std::sprintf(v_d_file_path, "%s" PATHSEP "%s", datafilepath, "V_d.txt");
   fp_v_d = std::fopen(v_d_file_path, "r");
   if (fp_v_d == nullptr) {
-    std::printf("ITURNoise: Error: Can't open input file %s (%s)\n",
+    std::printf("heliohop-noise: Error: Can't open input file %s (%s)\n",
                 v_d_file_path, std::strerror(errno));
     return kRtnErrVDCantOpenFile;
   }
@@ -370,7 +374,7 @@ static int RunAtmosNoiseMonths(char* datafilepath) {
                "sigma_V_d.txt");
   fp_sigma_v_d = std::fopen(sigma_v_d_file_path, "r");
   if (fp_sigma_v_d == nullptr) {
-    std::printf("ITURNoise: Error: Can't open input file %s (%s)\n",
+    std::printf("heliohop-noise: Error: Can't open input file %s (%s)\n",
                 sigma_v_d_file_path, std::strerror(errno));
     return kRtnErrSigmaVDCantOpenFile;
   }
@@ -434,7 +438,7 @@ static int RunAtmosNoiseMonths(char* datafilepath) {
   std::printf("************************************************************\n");
   std::printf("                    ITU-R Study Group 3\n");
   std::printf("************************************************************\n");
-  std::printf("         ITURNoise: P372 Figure Data Generator\n");
+  std::printf("         heliohop-noise: P372 Figure Data Generator\n");
   std::sprintf(ntimestr, "%0d/%0d/%0d %02d:%02d:%02d", ntime->tm_mday,
                ntime->tm_mon + 1, ntime->tm_year - 100, ntime->tm_hour,
                ntime->tm_min, ntime->tm_sec);
@@ -468,7 +472,7 @@ static int RunAtmosNoiseMonths(char* datafilepath) {
       std::sprintf(outputfilename, "%sa_%0dm%0dh.csv", acsvfilepath, m + 1, h);
       fp = std::fopen(outputfilename, "w");
       if (fp == nullptr) {
-        std::printf("ITURNoise: Error: Can't open output file %s (%s)\n",
+        std::printf("heliohop-noise: Error: Can't open output file %s (%s)\n",
                     outputfilename, std::strerror(errno));
         return kRtnErrCantOpenFile;
       }
@@ -505,7 +509,7 @@ static int RunAtmosNoiseMonths(char* datafilepath) {
   // End Generate a) Figure Data
 
   // User feedback
-  std::printf("ITURNoise: Data for a) Figures Complete\n");
+  std::printf("heliohop-noise: Data for a) Figures Complete\n");
   std::printf("\nBegin Data Generation for b) Figures\n");
 
   // For the b) and c) plots a location is required
@@ -529,7 +533,7 @@ static int RunAtmosNoiseMonths(char* datafilepath) {
       std::sprintf(outputfilename, "%sb_%0dm%0dh.csv", bcsvfilepath, m + 1, h);
       fp = std::fopen(outputfilename, "w");
       if (fp == nullptr) {
-        std::printf("ITURNoise: Error: Can't open output file %s (%s)\n",
+        std::printf("heliohop-noise: Error: Can't open output file %s (%s)\n",
                     outputfilename, std::strerror(errno));
         return kRtnErrCantOpenFile;
       }
@@ -618,7 +622,7 @@ static int RunAtmosNoiseMonths(char* datafilepath) {
   }  // End m loop
 
   // User feedback
-  std::printf("ITURNoise: Data for b) Figures Complete\n");
+  std::printf("heliohop-noise: Data for b) Figures Complete\n");
   std::printf("\nBegin Data Generation for c) Figures\n");
 
   //    Generate c) Figure Data
@@ -643,7 +647,7 @@ static int RunAtmosNoiseMonths(char* datafilepath) {
       std::sprintf(outputfilename, "%sc_%0dm%0dh.csv", ccsvfilepath, m + 1, h);
       fp = std::fopen(outputfilename, "w");
       if (fp == nullptr) {
-        std::printf("ITURNoise: Error: Can't open output file %s (%s)\n",
+        std::printf("heliohop-noise: Error: Can't open output file %s (%s)\n",
                     outputfilename, std::strerror(errno));
         return kRtnErrCantOpenFile;
       }
@@ -688,8 +692,8 @@ static int RunAtmosNoiseMonths(char* datafilepath) {
   std::fclose(fp_sigma_v_d);
 
   // User feedback
-  std::printf("ITURNoise: Data for c) Figures Complete\n");
-  std::printf("\n*** End ITURNoise Data Generation ***\n");
+  std::printf("heliohop-noise: Data for c) Figures Complete\n");
+  std::printf("\n*** End heliohop-noise Data Generation ***\n");
 
   return kRtnAtmosFilesOk;
 }
@@ -711,7 +715,8 @@ static void PrintUsage() {
       "******\n");
   std::printf("\n");
   std::printf(
-      "USEAGE: ITURNoise [month] [hour] [frequency] [latitude] [longitude]\n");
+      "USEAGE: heliohop-noise [month] [hour] [frequency] [latitude] "
+      "[longitude]\n");
   std::printf("\t\t[man-made noise] [data file path] [print flag]\n");
   std::printf("\n");
   std::printf("\tArgument 1:  month (1 to 12)\n");
@@ -738,7 +743,7 @@ static void PrintUsage() {
   std::printf("\t\t4\tPrint CSV output without Header\n");
   std::printf("\n");
   std::printf(
-      "Example: ITURNoise 1 14 1.0 40.0 165.0 0 \"G:\\User\\Data\" 1\n");
+      "Example: heliohop-noise 1 14 1.0 40.0 165.0 0 \"G:\\User\\Data\" 1\n");
   std::printf("\t\tCalculation made for January 14th hour (UTC) \n");
   std::printf("\t\tat 40 degrees North and 165 degrees East\n");
   std::printf("\t\tfor 1.0 MHz print detailed output to stdout\n");
