@@ -44,7 +44,8 @@ cmake --build build-gui
 build-gui/bin/ITURHFPropGUI
 ```
 
-So far the window has only been tested on Windows.
+The window has been used on Windows. On Linux, it has only been tested on a virtual
+screen. It has not been tried on macOS.
 
 ## Windows
 

@@ -147,6 +147,7 @@ jobs:
       with:
         path: files
         merge-multiple: true
+        skip-decompress: true  # Keep the portable .zip as it is.
     - name: Create the draft
       env:
         GH_TOKEN: ${{ github.token }}
@@ -154,4 +155,4 @@ jobs:
       run: >
         gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft
         --title "ITURHFProp ${TAG#v}" --generate-notes
-        files/*.zip files/*.exe files/*.deb files/*.tar.gz
+        files/*-portable.zip files/*-setup.exe files/*.deb files/*.tar.gz
