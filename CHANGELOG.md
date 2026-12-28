@@ -1,10 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- HelioHop: the F2 layer on the vertical profile no longer looks too thick where its peak
-  is above 350 km, for example near the magnetic equator. The predictions are the same.
-
 ## 14.3-yt1gs.4
 
 - The window program is now called HelioHop, and has a new icon. It was ITURHFPropGUI. It
@@ -18,6 +13,8 @@
   HelioHop take about a thirteenth of the time. The magnetic field, the place on the
   ionospheric maps and the position of the Sun are no longer calculated again for every
   hour when they don't change.
+- HelioHop: the F2 layer on the vertical profile no longer looks too thick where its peak
+  is above 350 km, for example near the magnetic equator. The predictions are the same.
 
 ## 14.3-yt1gs.3
 
