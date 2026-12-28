@@ -1,12 +1,23 @@
 # Changelog
 
-## Unreleased
+## 14.3-yt1gs.3
 
 - ITURHFPropGUI: added the ground below each antenna: poor, average, good, sea water,
   or from ITU's map of ground conductivities. The program can download or import that
   map, but doesn't contain it. Average ground gives the same results as before.
 - ITURHFPropGUI: the colours on the map now match the colour scale at night too, and
   the colours of FT8, CW, RTTY and SSB are easier to tell apart.
+- ITURHFPropGUI: added a vertical profile of the ionosphere, with the hops of each
+  frequency, to the receiver or to any other place. The layers D, E1, E2, F1 and F2 have
+  their own colours, and merge into E and F by night.
+- ITURHFPropGUI: click the bands that you want, or add any frequencies. The Bands window
+  and the vertical profile show only those.
+- ITURHFPropGUI: a bar for the time and the animation, with steps from 1 minute to 1 hour
+  and any part of the day. All maps are calculated before the animation starts, with the
+  progress on the map. The settings and the menus have a new, simpler order.
+- ITURHFPropGUI: added two azimuthal projections of the map, around the transmitter.
+- ITURHFPropGUI: the map stays in its place when there is no prediction, and the program
+  says what is missing.
 
 ## 14.3-yt1gs.2
 

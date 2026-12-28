@@ -6,11 +6,13 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
 
 #include "antennas.h"
+#include "ionosphere.h"
 #include "p533.h"
 #include "place.h"
 
@@ -52,6 +54,10 @@ struct Prediction {
   float muf_high = 0.0f;
 };
 
+// P.533 only has whole hours. Between them, the values change evenly: `share`
+// is 0 at the time of `a` and 1 at the time of `b`.
+Prediction Blend(const Prediction& a, const Prediction& b, double share);
+
 struct ModeResult {
   std::string name;  // For example, 2F2
   double muf;        // MHz
@@ -75,6 +81,9 @@ struct Details {
 
 using Day = std::array<Prediction, kHours>;  // By hour UTC, from 0 to 23
 
+inline constexpr int kDayMinutes = kHours * 60;
+Prediction AtMinute(const Day& day, int minute);
+
 struct PathResult {
   Circuit circuit;
   std::vector<double> chart_mhz;
@@ -90,12 +99,49 @@ struct MapResult {
 
   Circuit circuit;
   double mhz = 0.0;
-  int hour = 0;
+  double hour = 0.0;  // UTC
   // From 90 S to 90 N and from 180 W to 177 E.
   std::vector<Prediction> cells;
 
   const Prediction& At(int row, int column) const {
     return cells[row * kColumns + column];
+  }
+};
+
+// The map at a minute of the day, from the maps of the hours around it.
+std::shared_ptr<const MapResult> Blend(
+    const std::shared_ptr<const MapResult>& before,
+    const std::shared_ptr<const MapResult>& after, int minute);
+
+// The ionosphere between the transmitter and another place, from the side.
+struct ProfileResult {
+  struct Sample {
+    double km;
+    Prediction prediction;
+  };
+  // How one frequency arrives at the end of the slice
+  struct Frequency {
+    double mhz = 0.0;
+    Prediction prediction;
+    std::string p533_hops;           // The strongest mode of P.533, or empty
+    std::optional<Arrival> arrival;  // The ray to draw, if one arrives
+    Ray missed;  // Without an arrival, a ray that shows where the signal goes
+    std::optional<double> skip;  // The nearest landing of any ray, km
+  };
+
+  Circuit circuit;    // The end of the slice is its receiver.
+  double hour = 0.0;  // UTC
+  double km = 0.0;
+  double bearing = 0.0;  // Degrees
+  std::shared_ptr<const Ionosphere> ionosphere;
+  // For the chosen frequency
+  Frequency chosen;
+  std::vector<Ray> fan;         // At many angles
+  std::vector<Sample> samples;  // Along the ground
+  std::vector<Frequency> bands;
+
+  Place At(double distance) const {
+    return Travel(circuit.tx, bearing, distance);
   }
 };
 
@@ -161,10 +207,14 @@ class Engine {
 
   void StartPath(const Circuit& circuit, const std::vector<double>& band_mhz);
   void StartMap(const Circuit& circuit, double mhz, int hour);
+  // `circuit.rx` is the end of the slice. `hour` can be between whole hours.
+  void StartProfile(const Circuit& circuit, double mhz, double hour,
+                    const std::vector<double>& band_mhz);
 
   // The newest complete results, or null.
   std::shared_ptr<const PathResult> path_result() const;
   std::shared_ptr<const MapResult> map_result() const;
+  std::shared_ptr<const ProfileResult> profile_result() const;
   std::string error() const;
 
   // Calculates at once, for one frequency and hour.
@@ -173,6 +223,7 @@ class Engine {
 
   const Background& path_task() const { return path_task_; }
   const Background& map_task() const { return map_task_; }
+  const Background& profile_task() const { return profile_task_; }
 
  private:
   std::shared_ptr<const MonthData> GetMonth(int month);
@@ -184,6 +235,7 @@ class Engine {
   std::mutex load_mutex_;     // Held while loading a month.
   std::shared_ptr<const PathResult> path_result_;
   std::shared_ptr<const MapResult> map_result_;
+  std::shared_ptr<const ProfileResult> profile_result_;
   std::string error_;
   std::vector<std::pair<int, std::shared_ptr<const MonthData>>> months_;
   struct Gain {
@@ -195,6 +247,7 @@ class Engine {
   // Last, so that the tasks stop before the other members go.
   Background path_task_;
   Background map_task_;
+  Background profile_task_;
 };
 
 }  // namespace gui

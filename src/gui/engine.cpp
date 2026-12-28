@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <tuple>
 #include <utility>
 
 #include "common.h"
@@ -35,6 +36,32 @@ void ParallelFor(int count, const std::atomic<bool>& cancelled,
 
 float ToFloat(double value) { return static_cast<float>(value); }
 
+// The strongest mode of a prediction, for example 2F2. Empty for long paths.
+std::string StrongestMode(const PathData& path) {
+  if (path.distance > 7000.0 || path.dm_ptr == nullptr) return "";
+  for (int i = 0; i < kMaxEmds; ++i) {
+    if (path.dm_ptr == &path.md_e[i]) return std::to_string(i + 1) + "E";
+  }
+  for (int i = 0; i < kMaxF2Mds; ++i) {
+    if (path.dm_ptr == &path.md_f2[i]) return std::to_string(i + 1) + "F2";
+  }
+  return "";
+}
+
+// Many rays can arrive. Choose the one like the strongest mode of P.533, or
+// else the one with the fewest hops from an angle of 3 degrees or more.
+std::optional<Arrival> ChooseArrival(std::vector<Arrival> arrivals,
+                                     const std::string& p533_hops) {
+  if (arrivals.empty()) return {};
+  const auto rank = [&](const Arrival& a) {
+    return std::make_tuple(a.name != p533_hops, a.elevation < 3.0,
+                           a.ray.landings.size(), a.elevation);
+  };
+  return *std::min_element(
+      arrivals.begin(), arrivals.end(),
+      [&](const Arrival& a, const Arrival& b) { return rank(a) < rank(b); });
+}
+
 }  // namespace
 
 bool operator==(const Circuit& a, const Circuit& b) {
@@ -44,6 +71,36 @@ bool operator==(const Circuit& a, const Circuit& b) {
          a.noise == b.noise && a.long_path == b.long_path &&
          a.tx_antenna == b.tx_antenna && a.rx_antenna == b.rx_antenna &&
          a.tx_turns == b.tx_turns && a.tx_heading == b.tx_heading;
+}
+
+Prediction Blend(const Prediction& a, const Prediction& b, double share) {
+  if (!b.valid || share <= 0.0) return a;
+  if (!a.valid) return b;
+  Prediction result = a;
+  for (float Prediction::* const value :
+       {&Prediction::snr, &Prediction::snr_low, &Prediction::snr_high,
+        &Prediction::reliability, &Prediction::field, &Prediction::power,
+        &Prediction::muf, &Prediction::muf_low, &Prediction::muf_high}) {
+    result.*value += (b.*value - a.*value) * static_cast<float>(share);
+  }
+  return result;
+}
+
+Prediction AtMinute(const Day& day, int minute) {
+  const int hour = minute / 60 % kHours;
+  return Blend(day[hour], day[(hour + 1) % kHours], minute % 60 / 60.0);
+}
+
+std::shared_ptr<const MapResult> Blend(
+    const std::shared_ptr<const MapResult>& before,
+    const std::shared_ptr<const MapResult>& after, int minute) {
+  auto result = std::make_shared<MapResult>(*before);
+  result->hour = minute / 60.0;
+  for (size_t i = 0; i < result->cells.size(); ++i) {
+    result->cells[i] =
+        Blend(before->cells[i], after->cells[i], minute % 60 / 60.0);
+  }
+  return result;
 }
 
 // ---- MonthData
@@ -190,7 +247,9 @@ std::shared_ptr<const GainTable> Engine::GetGain(const AntennaChoice& choice,
   auto table = MakeGainTable(choice, mhz);
   std::lock_guard<std::mutex> lock(mutex_);
   if (table == nullptr) {
-    error_ = "Can't read a type 13 pattern from " + choice.file;
+    error_ = choice.file.empty()
+                 ? "Enter the type 13 file of the antenna."
+                 : "Can't read a type 13 pattern from " + choice.file;
     return nullptr;
   }
   if (gains_.size() >= 200) gains_.erase(gains_.begin());
@@ -246,33 +305,168 @@ void Engine::StartMap(const Circuit& circuit, double mhz, int hour) {
   result->mhz = mhz;
   result->hour = hour;
   result->cells.resize(MapResult::kRows * MapResult::kColumns);
-  map_task_.Start(MapResult::kRows, [this, result](
-                                        const std::atomic<bool>& cancelled,
-                                        std::atomic<int>* done) {
+  map_task_.Start(
+      MapResult::kRows, [this, result, hour](const std::atomic<bool>& cancelled,
+                                             std::atomic<int>* done) {
+        const Circuit& circuit = result->circuit;
+        const auto month = GetMonth(circuit.month);
+        if (month == nullptr) return;
+        const auto tx = GetGain(circuit.tx_antenna, result->mhz);
+        const auto rx = GetGain(circuit.rx_antenna, result->mhz);
+        if (tx == nullptr || rx == nullptr) return;
+        ParallelFor(
+            MapResult::kRows, cancelled, done,
+            [&] { return std::make_unique<Predictor>(*month, circuit); },
+            [&](Predictor* predictor, int row) {
+              // The bearing isn't defined at the poles.
+              const double lat =
+                  std::clamp(row * MapResult::kStep - 90.0, -89.5, 89.5);
+              for (int column = 0; column < MapResult::kColumns; ++column) {
+                if (cancelled) return;
+                const Place place = {lat, column * MapResult::kStep - 180.0};
+                result->cells[row * MapResult::kColumns + column] =
+                    predictor->Predict(place, result->mhz, hour, *tx, *rx);
+              }
+            });
+        if (cancelled) return;
+        std::lock_guard<std::mutex> lock(mutex_);
+        map_result_ = result;
+      });
+}
+
+void Engine::StartProfile(const Circuit& circuit, double mhz, double hour,
+                          const std::vector<double>& band_mhz) {
+  static constexpr int kSamples = 120;
+  static constexpr int kFan = 29;  // Rays at 3, 6 ... 87 degrees
+  auto result = std::make_shared<ProfileResult>();
+  result->circuit = circuit;
+  result->hour = hour;
+  const double half_way = kPi * kEarthRadius;
+  const double short_km = DistanceKm(circuit.tx, circuit.rx);
+  result->km = circuit.long_path ? 2.0 * half_way - short_km : short_km;
+  result->bearing = std::fmod(BearingDegrees(circuit.tx, circuit.rx) +
+                                  (circuit.long_path ? 180.0 : 0.0),
+                              360.0);
+  result->chosen.mhz = mhz;
+  result->samples.resize(kSamples);
+  result->fan.resize(kFan);
+  result->bands.resize(band_mhz.size());
+  for (size_t i = 0; i < band_mhz.size(); ++i) {
+    result->bands[i].mhz = band_mhz[i];
+  }
+  const int bands = static_cast<int>(band_mhz.size()) + 1;
+  const int count = bands + kFan + kSamples;
+  profile_task_.Start(count, [this, result, half_way, bands, count](
+                                 const std::atomic<bool>& cancelled,
+                                 std::atomic<int>* done) {
     const Circuit& circuit = result->circuit;
     const auto month = GetMonth(circuit.month);
     if (month == nullptr) return;
-    const auto tx = GetGain(circuit.tx_antenna, result->mhz);
-    const auto rx = GetGain(circuit.rx_antenna, result->mhz);
-    if (tx == nullptr || rx == nullptr) return;
-    ParallelFor(
-        MapResult::kRows, cancelled, done,
-        [&] { return std::make_unique<Predictor>(*month, circuit); },
-        [&](Predictor* predictor, int row) {
-          // The bearing isn't defined at the poles.
-          const double lat =
-              std::clamp(row * MapResult::kStep - 90.0, -89.5, 89.5);
-          for (int column = 0; column < MapResult::kColumns; ++column) {
-            if (cancelled) return;
-            const Place place = {lat, column * MapResult::kStep - 180.0};
-            result->cells[row * MapResult::kColumns + column] =
-                predictor->Predict(place, result->mhz, result->hour, *tx, *rx);
+    if (result->km >= kNearKm) {
+      // The layers, about every 100 km
+      PathData path = month->path();
+      path.month = circuit.month;
+      path.ssn = circuit.ssn;
+      const int before = static_cast<int>(result->hour) % kHours;
+      const int after = (before + 1) % kHours;
+      const double share = result->hour - std::floor(result->hour);
+      const auto point_at = [&path](const Place& place, int hour) {
+        path.hour = (hour + kHours - 1) % kHours;  // 0 is 01 UTC.
+        ControlPt point = {};
+        point.l = {place.lat * kDegToRad, place.lng * kDegToRad};
+        CalculateCPParameters(&path, &point);
+        return point;
+      };
+      const int columns = std::max(3, static_cast<int>(result->km / 100.0) + 1);
+      std::vector<Layers> layers;
+      for (int i = 0; i < columns; ++i) {
+        const Place place = result->At(result->km * i / (columns - 1.0));
+        ControlPt point = point_at(place, before);
+        if (share > 0.0) {
+          const ControlPt next = point_at(place, after);
+          const auto blend = [share](double* value, double to) {
+            *value += (to - *value) * share;
+          };
+          blend(&point.foe, next.foe);
+          blend(&point.fof2, next.fof2);
+          blend(&point.m3kf2, next.m3kf2);
+          blend(&point.sun.sza, next.sun.sza);
+        }
+        layers.push_back(MakeLayers(point, place, circuit.ssn));
+      }
+      const auto ionosphere =
+          std::make_shared<const Ionosphere>(result->km, layers);
+      result->ionosphere = ionosphere;
+
+      std::atomic<bool> failed{false};
+      struct Worker {
+        Worker(const MonthData& data, const Circuit& near, const Circuit& far)
+            : near_way(data, near), far_way(data, far) {}
+        Predictor near_way;
+        Predictor far_way;  // For places on the other half of the Earth
+      };
+      Circuit near = circuit;
+      Circuit far = circuit;
+      near.long_path = false;
+      far.long_path = true;
+      const auto predict = [&](Worker* worker, const Place& place, double km,
+                               double mhz, std::string* hops) {
+        const auto tx = GetGain(circuit.tx_antenna, mhz);
+        const auto rx = GetGain(circuit.rx_antenna, mhz);
+        if (tx == nullptr || rx == nullptr) {
+          failed = true;
+          return Prediction();
+        }
+        Predictor& way = km > half_way ? worker->far_way : worker->near_way;
+        Prediction p = way.Predict(place, mhz, before, *tx, *rx);
+        if (hops != nullptr && p.valid) *hops = StrongestMode(way.path());
+        if (share > 0.0) {
+          p = Blend(p, way.Predict(place, mhz, after, *tx, *rx), share);
+          if (hops != nullptr && p.valid && share >= .5) {
+            *hops = StrongestMode(way.path());
           }
-        });
-    if (cancelled) return;
+        }
+        return p;
+      };
+      ParallelFor(
+          count, cancelled, done,
+          [&] { return std::make_unique<Worker>(*month, near, far); },
+          [&](Worker* worker, int i) {
+            if (i < bands) {
+              ProfileResult::Frequency& f =
+                  i == 0 ? result->chosen : result->bands[i - 1];
+              f.prediction =
+                  predict(worker, circuit.rx, result->km, f.mhz, &f.p533_hops);
+              f.arrival = ChooseArrival(
+                  ionosphere->FindArrivals(f.mhz, &f.skip), f.p533_hops);
+              if (!f.arrival) {
+                f.missed = ionosphere->Trace(f.mhz, 10.0, result->km, true);
+              }
+              return;
+            }
+            const double mhz = result->chosen.mhz;
+            i -= bands;
+            if (i < kFan) {
+              result->fan[i] =
+                  ionosphere->Trace(mhz, 3.0 * (i + 1), result->km, true);
+              return;
+            }
+            i -= kFan;
+            ProfileResult::Sample& sample = result->samples[i];
+            sample.km = result->km * (i + .5) / kSamples;
+            sample.prediction =
+                predict(worker, result->At(sample.km), sample.km, mhz, nullptr);
+          });
+      if (cancelled || failed) return;
+    }
     std::lock_guard<std::mutex> lock(mutex_);
-    map_result_ = result;
+    profile_result_ = result;
   });
+}
+
+std::shared_ptr<const ProfileResult> Engine::profile_result() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return profile_result_;
 }
 
 std::shared_ptr<const PathResult> Engine::path_result() const {

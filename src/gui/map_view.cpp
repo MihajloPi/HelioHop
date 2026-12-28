@@ -85,19 +85,58 @@ class MapView::Projection {
         cos_lat_(std::cos(camera.lat * kDegToRad)),
         sin_lng_(std::sin(camera.lng * kDegToRad)),
         cos_lng_(std::cos(camera.lng * kDegToRad)) {
-    scale_ = camera.globe
-                 ? camera.zoom * std::min(size.x, size.y) * .48
-                 : camera.zoom * std::max(size.x / 360.0, size.y / 180.0);
+    const double side = std::min(size.x, size.y);
+    if (flat()) {
+      scale_ = camera.zoom * std::max(size.x / 360.0, size.y / 180.0);
+    } else if (azimuthal()) {  // Leave room for the directions around it.
+      scale_ =
+          camera.zoom * std::max(20.0, side / 2.0 - ImGui::GetFontSize() * 1.7);
+    } else {
+      scale_ = camera.zoom * side * .48;
+    }
   }
 
-  bool globe() const { return camera_.globe; }
-  // Pixels per degree, or the radius of the globe
+  bool flat() const { return camera_.kind == MapKind::kFlat; }
+  bool azimuthal() const {
+    return camera_.kind == MapKind::kEquidistant ||
+           camera_.kind == MapKind::kEqualArea;
+  }
+  // Pixels per degree, or the radius of a round map
   double scale() const { return scale_; }
   ImVec2 middle() const { return middle_; }
 
+  // On a round map, the part of the radius for an angle from the middle, in
+  // radians, and the reverse
+  double RadiusOf(double angle) const {
+    switch (camera_.kind) {
+      case MapKind::kEquidistant:
+        return angle / kPi;
+      case MapKind::kEqualArea:
+        return std::sin(angle / 2.0);
+      default:
+        return std::sin(angle);
+    }
+  }
+  double AngleOf(double radius) const {
+    switch (camera_.kind) {
+      case MapKind::kEquidistant:
+        return radius * kPi;
+      case MapKind::kEqualArea:
+        return 2.0 * std::asin(std::min(1.0, radius));
+      default:
+        return std::asin(std::min(1.0, radius));
+    }
+  }
+
+  // Whether a line between two points of a round map would cross the whole map,
+  // because it passes the place opposite the middle.
+  bool Jumps(ImVec2 a, ImVec2 b) const {
+    return azimuthal() && std::hypot(a.x - b.x, a.y - b.y) > .35 * scale_;
+  }
+
   // Returns false behind the globe. The point is then on its edge.
   bool Project(const Point& p, ImVec2* screen) const {
-    if (!camera_.globe) {
+    if (flat()) {
       *screen = Flat(p.lng, p.lat);
       return true;
     }
@@ -106,6 +145,14 @@ class MapView::Projection {
     double x = east;
     double y = p.z * cos_lat_ - front * sin_lat_;
     const double depth = p.z * sin_lat_ + front * cos_lat_;
+    if (azimuthal()) {
+      const double length = std::hypot(x, y);
+      const double radius = RadiusOf(std::atan2(length, depth));
+      const double stretch = length > 1e-9 ? radius / length : 0.0;
+      *screen = ImVec2(middle_.x + static_cast<float>(x * stretch * scale_),
+                       middle_.y - static_cast<float>(y * stretch * scale_));
+      return true;
+    }
     if (depth < 0.0) {
       const double length = std::max(1e-9, std::hypot(x, y));
       x /= length;
@@ -123,16 +170,21 @@ class MapView::Projection {
   }
 
   std::optional<Place> Unproject(ImVec2 screen) const {
-    const double x = (screen.x - middle_.x) / scale_;
-    const double y = (middle_.y - screen.y) / scale_;
-    if (!camera_.globe) {
+    double x = (screen.x - middle_.x) / scale_;
+    double y = (middle_.y - screen.y) / scale_;
+    if (flat()) {
       const double lat = camera_.lat + y;
       if (std::fabs(lat) > 90.0) return {};
       return Place{lat, WrapLongitude(camera_.lng + x)};
     }
-    const double r2 = x * x + y * y;
-    if (r2 >= 1.0) return {};
-    const double depth = std::sqrt(1.0 - r2);
+    const double radius = std::hypot(x, y);
+    if (radius >= 1.0) return {};
+    const double angle = AngleOf(radius);
+    const double depth = std::cos(angle);
+    if (radius > 1e-9) {
+      x *= std::sin(angle) / radius;
+      y *= std::sin(angle) / radius;
+    }
     const double front = depth * cos_lat_ - y * sin_lat_;
     return Place{
         std::asin(std::clamp(y * cos_lat_ + depth * sin_lat_, -1.0, 1.0)) *
@@ -299,34 +351,38 @@ void MapView::DrawLines(ImDrawList* list, const Projection& projection,
     screen.clear();
   };
   const int first =
-      projection.globe()
+      !projection.flat()
           ? 0
           : static_cast<int>(std::floor((projection.west() + 180.0) / 360.0));
   const int last =
-      projection.globe()
+      !projection.flat()
           ? 0
           : static_cast<int>(std::floor((projection.east() + 180.0) / 360.0));
   for (int copy = first; copy <= last; ++copy) {
     const double shift = 360.0 * copy;
     for (const Line& line : lines) {
-      if (!projection.globe() && (line.east + shift < projection.west() ||
-                                  line.west + shift > projection.east() ||
-                                  line.north < projection.south() ||
-                                  line.south > projection.north())) {
+      if (projection.flat() && (line.east + shift < projection.west() ||
+                                line.west + shift > projection.east() ||
+                                line.north < projection.south() ||
+                                line.south > projection.north())) {
         continue;
       }
       const Point* before = nullptr;
+      ImVec2 last;
       for (const Point& p : line.points) {
         ImVec2 at;
         bool visible = projection.Project(p, &at);
-        if (!projection.globe()) {
+        if (projection.flat()) {
           at = projection.Flat(p.lng + shift, p.lat);
           // The edges of the data are not coastlines.
           if (before != nullptr && std::fabs(p.lng) > 179.9f &&
               std::fabs(before->lng) > 179.9f) {
             flush();
           }
+        } else if (before != nullptr && projection.Jumps(last, at)) {
+          flush();
         }
+        last = at;
         if (!visible) {
           flush();
         } else if (screen.empty() || std::fabs(at.x - screen.back().x) +
@@ -352,10 +408,11 @@ void MapView::DrawPath(ImDrawList* list, const Projection& projection,
     }
     screen.clear();
   };
-  if (projection.globe()) {
+  if (!projection.flat()) {
     for (const Place& place : places) {
       ImVec2 at;
       if (projection.Project(MakePoint<Point>(place.lat, place.lng), &at)) {
+        if (!screen.empty() && projection.Jumps(screen.back(), at)) flush();
         screen.push_back(at);
       } else {
         flush();
@@ -380,11 +437,127 @@ void MapView::DrawPath(ImDrawList* list, const Projection& projection,
   }
 }
 
+void MapView::DrawRound(ImDrawList* list, const Projection& projection) const {
+  if (projection.azimuthal()) {
+    // Rings around the middle, because the place opposite is a whole circle.
+    constexpr int kRings = 72;
+    constexpr int kSpokes = 180;
+    constexpr float kEdge = .9999f;
+    std::vector<ImVec2> corners((kRings + 1) * (kSpokes + 1));
+    std::vector<Place> places(corners.size());
+    for (int r = 0; r <= kRings; ++r) {
+      const double radius = projection.scale() * kEdge * r / kRings;
+      for (int s = 0; s <= kSpokes; ++s) {
+        const double turn = 2.0 * kPi * s / kSpokes;
+        const ImVec2 at(
+            projection.middle().x + static_cast<float>(radius * std::sin(turn)),
+            projection.middle().y -
+                static_cast<float>(radius * std::cos(turn)));
+        const int i = r * (kSpokes + 1) + s;
+        corners[i] = at;
+        places[i] = projection.Unproject(at).value_or(Place());
+      }
+    }
+    for (int r = 0; r < kRings; ++r) {
+      for (int s = 0; s < kSpokes; ++s) {
+        const int i = r * (kSpokes + 1) + s;
+        const int all[4] = {i, i + 1, i + kSpokes + 2, i + kSpokes + 1};
+        if (!ImGui::IsRectVisible(
+                ImVec2(std::min({corners[all[0]].x, corners[all[1]].x,
+                                 corners[all[2]].x, corners[all[3]].x}),
+                       std::min({corners[all[0]].y, corners[all[1]].y,
+                                 corners[all[2]].y, corners[all[3]].y})),
+                ImVec2(std::max({corners[all[0]].x, corners[all[1]].x,
+                                 corners[all[2]].x, corners[all[3]].x}),
+                       std::max({corners[all[0]].y, corners[all[1]].y,
+                                 corners[all[2]].y, corners[all[3]].y})))) {
+          continue;
+        }
+        ImVec2 uv[4];
+        for (int k = 0; k < 4; ++k) {
+          // On the same side of 180 degrees as the outer corner
+          const double lng =
+              places[all[2]].lng +
+              WrapLongitude(places[all[k]].lng - places[all[2]].lng);
+          uv[k] = ImVec2(
+              static_cast<float>(std::clamp((lng + 180.0) / 360.0, 0.0, 1.0)),
+              static_cast<float>((90.0 - places[all[k]].lat) / 180.0));
+        }
+        list->AddImageQuad(picture_.ref(), corners[all[0]], corners[all[1]],
+                           corners[all[2]], corners[all[3]], uv[0], uv[1],
+                           uv[2], uv[3]);
+      }
+    }
+    return;
+  }
+  constexpr int kColumns = 360 / kGlobeStep;
+  constexpr int kRows = 180 / kGlobeStep;
+  std::vector<ImVec2> corners((kRows + 1) * (kColumns + 1));
+  std::vector<bool> visible(corners.size());
+  for (int r = 0; r <= kRows; ++r) {
+    for (int c = 0; c <= kColumns; ++c) {
+      const int i = r * (kColumns + 1) + c;
+      visible[i] = projection.Project(
+          MakePoint<Point>(90.0 - r * kGlobeStep, c * kGlobeStep - 180.0),
+          &corners[i]);
+    }
+  }
+  for (int r = 0; r < kRows; ++r) {
+    for (int c = 0; c < kColumns; ++c) {
+      const int i = r * (kColumns + 1) + c;
+      const int below = i + kColumns + 1;
+      if (!visible[i] && !visible[i + 1] && !visible[below] &&
+          !visible[below + 1]) {
+        continue;
+      }
+      const float u = static_cast<float>(c) / kColumns;
+      const float v = static_cast<float>(r) / kRows;
+      const float u2 = static_cast<float>(c + 1) / kColumns;
+      const float v2 = static_cast<float>(r + 1) / kRows;
+      list->AddImageQuad(picture_.ref(), corners[i], corners[i + 1],
+                         corners[below + 1], corners[below], ImVec2(u, v),
+                         ImVec2(u2, v), ImVec2(u2, v2), ImVec2(u, v2));
+    }
+  }
+}
+
+void MapView::DrawGrid(ImDrawList* list, const Projection& projection,
+                       const Theme& theme) {
+  const ImU32 color = ToColor32(theme.text, 60);
+  const ImU32 text_color = ToColor32(theme.text, 190);
+  const ImVec2 middle = projection.middle();
+  const float scale = static_cast<float>(projection.scale());
+  const float font = ImGui::GetFontSize();
+  for (int turn = 0; turn < 360; turn += 30) {
+    const float x = std::sin(static_cast<float>(turn * kDegToRad));
+    const float y = -std::cos(static_cast<float>(turn * kDegToRad));
+    list->AddLine(middle, ImVec2(middle.x + x * scale, middle.y + y * scale),
+                  color);
+    char text[16];
+    std::snprintf(text, sizeof(text), "%d°", turn);
+    const ImVec2 area = ImGui::CalcTextSize(text);
+    const float far = scale + font * .9f;
+    list->AddText(ImVec2(middle.x + x * far - area.x / 2.0f,
+                         middle.y + y * far - area.y / 2.0f),
+                  text_color, text);
+  }
+  for (int km = 5000; km < 20000; km += 5000) {
+    const float radius =
+        scale * static_cast<float>(projection.RadiusOf(km / kEarthRadius));
+    list->AddCircle(middle, radius, color, 128);
+    char text[16];
+    std::snprintf(text, sizeof(text), "%d km", km);
+    list->AddText(ImVec2(middle.x + 3.0f, middle.y + radius - font - 1.0f),
+                  text_color, text);
+  }
+}
+
 MapView::Clicks MapView::Draw(ImVec2 size,
                               const std::shared_ptr<const MapResult>& result,
-                              const Circuit& circuit, int hour, Metric metric,
-                              const ColorSet& color_set, const Theme& theme,
-                              MapCamera* camera) {
+                              const Circuit& circuit,
+                              const std::optional<Place>& slice, double hour,
+                              Metric metric, const ColorSet& color_set,
+                              const Theme& theme, MapCamera* camera) {
   Clicks clicks;
   size.x = std::max(size.x, 50.0f);
   size.y = std::max(size.y, 50.0f);
@@ -418,15 +591,21 @@ MapView::Clicks MapView::Draw(ImVec2 size,
   }
   if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
     const double scale = Projection(origin, size, *camera).scale();
-    const double degrees = camera->globe ? kRadToDeg / scale : 1.0 / scale;
+    const bool flat = camera->kind == MapKind::kFlat;
+    // Near the middle of the round maps
+    const double degrees = flat                              ? 1.0 / scale
+                           : camera->kind == MapKind::kGlobe ? kRadToDeg / scale
+                           : camera->kind == MapKind::kEquidistant
+                               ? 180.0 / scale
+                               : 2.0 * kRadToDeg / scale;
     const double shrink =
-        camera->globe ? std::max(.3, std::cos(camera->lat * kDegToRad)) : 1.0;
+        flat ? 1.0 : std::max(.3, std::cos(camera->lat * kDegToRad));
     camera->lng -= io.MouseDelta.x * degrees / shrink;
     camera->lat += io.MouseDelta.y * degrees;
   }
   camera->lng = WrapLongitude(camera->lng);
   double limit = 90.0;
-  if (!camera->globe) {
+  if (camera->kind == MapKind::kFlat) {
     const double scale = Projection(origin, size, *camera).scale();
     limit = std::max(0.0, 90.0 - size.y / 2.0 / scale);
   }
@@ -436,38 +615,10 @@ MapView::Clicks MapView::Draw(ImVec2 size,
   ImDrawList* list = ImGui::GetWindowDrawList();
   list->PushClipRect(origin, ImVec2(origin.x + size.x, origin.y + size.y),
                      true);
-  if (camera->globe) {
+  if (!projection.flat()) {
     DrawBackdrop(theme, list, origin, size, projection.middle(),
                  static_cast<float>(projection.scale()));
-    constexpr int kColumns = 360 / kGlobeStep;
-    constexpr int kRows = 180 / kGlobeStep;
-    std::vector<ImVec2> corners((kRows + 1) * (kColumns + 1));
-    std::vector<bool> visible(corners.size());
-    for (int r = 0; r <= kRows; ++r) {
-      for (int c = 0; c <= kColumns; ++c) {
-        const int i = r * (kColumns + 1) + c;
-        visible[i] = projection.Project(
-            MakePoint<Point>(90.0 - r * kGlobeStep, c * kGlobeStep - 180.0),
-            &corners[i]);
-      }
-    }
-    for (int r = 0; r < kRows; ++r) {
-      for (int c = 0; c < kColumns; ++c) {
-        const int i = r * (kColumns + 1) + c;
-        const int below = i + kColumns + 1;
-        if (!visible[i] && !visible[i + 1] && !visible[below] &&
-            !visible[below + 1]) {
-          continue;
-        }
-        const float u = static_cast<float>(c) / kColumns;
-        const float v = static_cast<float>(r) / kRows;
-        const float u2 = static_cast<float>(c + 1) / kColumns;
-        const float v2 = static_cast<float>(r + 1) / kRows;
-        list->AddImageQuad(picture_.ref(), corners[i], corners[i + 1],
-                           corners[below + 1], corners[below], ImVec2(u, v),
-                           ImVec2(u2, v), ImVec2(u2, v2), ImVec2(u, v2));
-      }
-    }
+    DrawRound(list, projection);
     list->AddCircle(projection.middle(), static_cast<float>(projection.scale()),
                     ToColor32(theme.own_panels ? theme.accent : 0x6e6e6e), 128,
                     1.5f);
@@ -486,6 +637,7 @@ MapView::Clicks MapView::Draw(ImVec2 size,
   const float scale = ImGui::GetStyle().FontScaleDpi;
   DrawLines(list, projection, borders_, ToColor32(theme.coast, 90), scale);
   DrawLines(list, projection, land_, ToColor32(theme.coast, 215), 1.2f * scale);
+  if (projection.azimuthal()) DrawGrid(list, projection, theme);
 
   // The line where the Sun rises or sets
   const Place sun = SunPlace(circuit.month, hour);
@@ -511,10 +663,25 @@ MapView::Clicks MapView::Draw(ImVec2 size,
   DrawPath(list, projection, places, ToColor32(theme.path_edge, 200),
            4.0f * scale);
   DrawPath(list, projection, places, ToColor32(theme.path), 2.0f * scale);
+  if (slice) {
+    bearing = BearingDegrees(circuit.tx, *slice);
+    km = DistanceKm(circuit.tx, *slice);
+    if (circuit.long_path) {
+      bearing += 180.0;
+      km = 2.0 * kPi * kEarthRadius - km;
+    }
+    places.clear();
+    for (int i = 0; i <= 160; ++i) {
+      places.push_back(Travel(circuit.tx, bearing, km * i / 160.0));
+    }
+    DrawPath(list, projection, places, ToColor32(theme.path_edge, 200),
+             4.0f * scale);
+    DrawPath(list, projection, places, ToColor32(theme.cursor), 2.0f * scale);
+  }
 
   const auto mark = [&](const Place& place, ImU32 color, const char* name) {
     ImVec2 at;
-    if (projection.globe()) {
+    if (!projection.flat()) {
       if (!projection.Project(MakePoint<Point>(place.lat, place.lng), &at)) {
         return;
       }
@@ -531,6 +698,7 @@ MapView::Clicks MapView::Draw(ImVec2 size,
                         ToColor32(theme.window, 225), 3.0f);
     list->AddText(text, ToColor32(theme.text), name);
   };
+  if (slice) mark(*slice, ToColor32(theme.cursor), "Profile");
   mark(circuit.rx, ToColor32(theme.rx), "Receiver");
   mark(circuit.tx, ToColor32(theme.tx), "Transmitter");
   list->PopClipRect();
@@ -552,6 +720,9 @@ MapView::Clicks MapView::Draw(ImVec2 size,
                         FormatPlace(menu_place_).c_str());
     if (ImGui::MenuItem("Put the transmitter here")) clicks.tx = menu_place_;
     if (ImGui::MenuItem("Put the receiver here")) clicks.rx = menu_place_;
+    if (ImGui::MenuItem("Show the vertical profile to here")) {
+      clicks.slice = menu_place_;
+    }
     ImGui::EndPopup();
   } else if (pointed && !ImGui::IsItemActive()) {
     ImGui::BeginTooltip();

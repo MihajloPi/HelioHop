@@ -34,10 +34,12 @@ add_executable(ITURHFPropGUI WIN32
   coastlines.cpp
   engine.cpp
   ground.cpp
+  ionosphere.cpp
   main.cpp
   map_view.cpp
   metric.cpp
   place.cpp
+  profile_view.cpp
   texture.cpp
   theme.cpp)
 target_compile_definitions(ITURHFPropGUI PRIVATE

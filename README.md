@@ -1,23 +1,47 @@
 # ITURHFProp
 
-HF propagation prediction and radio noise software from ITU-R Working Party 3L.
-Give it two places, a time, a frequency and your station, and it predicts how
-strong the signal will be and how often the circuit will work.
+See where your shortwave signal goes. Give it two places and your station, and it
+predicts how strong the signal will be on each band, at every hour, and how often the
+circuit will work. It works for amateur radio, broadcast listening and any other
+frequency from 1.6 to 30 MHz.
 
-It implements two ITU-R Recommendations:
+![One day on 20 m: the coverage, the hops and the layers of the ionosphere](docs/images/day.gif)
+
+The predictions come from two ITU-R Recommendations:
 
 - **P.533-14**: performance of HF circuits (MUF, field strength, signal-to-noise
   ratio and reliability)
 - **P.372**: radio noise (atmospheric, man-made and galactic)
 
-> **This is version 14.3-yt1gs.2, a fork of ITU-R 14.3, and its results differ.**
-> It corrects the time of day in several calculations, mainly the position of the
-> Sun. On 80 and 40 m, signals now fade and return about an hour earlier. See the
-> [changelog](CHANGELOG.md) and the [comparison with VOACAP](docs/comparison.md).
+> **This is version 14.3-yt1gs.3, a fork of ITU-R 14.3, and its results differ.**
+> It isn't an ITU release. It corrects the time of day in several calculations, mainly
+> the position of the Sun. On 80 and 40 m, signals now fade and return about an hour
+> earlier. See the [changelog](CHANGELOG.md) and the
+> [comparison with VOACAP](docs/comparison.md).
 
-![Time offset from VOACAP on each band, before and after the correction](docs/images/voacap_time_offset.png)
+## The window program
 
-## Quick start
+Download it for Windows or Linux from the
+[releases](https://github.com/MihajloPi/ITU-R-HF/releases). There is an installer, a
+portable `.zip`, a `.deb` and a `.tar.gz`.
+
+![A tour of the program](docs/images/tour.gif)
+
+- **Bands:** click amateur and broadcast bands, or add any frequencies.
+- **Maps:** flat, globe or azimuthal, with the night and the sunrise line.
+- **Animation:** play the day in steps from 1 hour down to 1 minute.
+- **Vertical profile:** the hops through the D, E1, E2, F1 and F2 layers, and the skip
+  zone, to the receiver or any other place.
+- **Results:** reliability, SNR, field strength, S-units, or which of FT8, CW, RTTY and
+  SSB are open.
+- **Stations:** locators or coordinates, several antennas, and the ground below them.
+- **Styles:** Light, Dark, Vaporwave, Sci-fi and Amber terminal.
+
+The [guide](docs/gui.md) explains every window and how to build the program.
+
+## The command line program
+
+It reads an input file and writes a report, for scripts and exact comparisons.
 
 You need CMake 3.16 or later and a C++17 compiler.
 
@@ -52,7 +76,7 @@ the `ITURHFProp/Data` folder, because the program reads its data from there.
 | --- | --- |
 | [Input file](docs/input_file.md) | Every setting, with its unit, limits and default |
 | [Output](docs/output.md) | Command line options, report columns and return codes |
-| [Window program](docs/gui.md) | ITURHFPropGUI, an optional program with a map and charts |
+| [Window program](docs/gui.md) | ITURHFPropGUI, with maps, charts and the vertical profile |
 | [Comparison with VOACAP](docs/comparison.md) | Graphs and tables for 100 cities on eight bands |
 | [ITURNoise](docs/iturnoise.md) | The noise program and the figures of P.372 |
 | [Library](docs/library.md) | Using P533 and P372 in your own C++ program |
