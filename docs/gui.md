@@ -132,8 +132,10 @@ The labels show the colours and the critical frequencies at both ends:
 | E1 and E2 | One E layer | 90 to 150 km |
 | F1 and F2 | One F layer | Above 150 km |
 
-They change where the Sun is 6 degrees below the horizon. The borders are the usual limits of the layers, not a calculation. P.533
-has one E layer, so E2 has no value of its own. F1 has a value only when ITU-R P.1239
+They change where the Sun is 6 degrees below the horizon. The borders are
+the usual limits of the layers, not a calculation. Only the F layers move with the F2
+peak, which is often high near the magnetic equator. There, a gap separates F1 and F2.
+P.533 has one E layer, so E2 has no value of its own. F1 has a value only when ITU-R P.1239
 gives it a separate peak, which is seldom in winter.
 
 P.533 doesn't trace rays, so the program does that itself, through layers made from

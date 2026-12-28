@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- HelioHop: the F2 layer on the vertical profile no longer looks too thick where its peak
+  is above 350 km, for example near the magnetic equator. The predictions are the same.
+
 ## 14.3-yt1gs.4
 
 - The window program is now called HelioHop, and has a new icon. It was ITURHFPropGUI. It

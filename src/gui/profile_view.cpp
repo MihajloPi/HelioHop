@@ -80,7 +80,8 @@ Limits LayerLimits(const Layers& layers, Layer layer) {
       return merged ? Limits{0.0, 0.0} : Limits{152.0, middle - 3.0};
     case kF2:
       return merged ? Limits{std::max(160.0, .7 * layers.hmf2), top}
-                    : Limits{middle + 3.0, top};
+                    // A high F2 layer starts where that of Ionosphere does.
+                    : Limits{std::max(middle + 3.0, .6 * layers.hmf2), top};
     default:
       return {0.0, 0.0};
   }
