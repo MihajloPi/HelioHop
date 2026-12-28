@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Paths longer than 7000 km are calculated much faster, with the same results. The maps of
+  ITURHFPropGUI take about a thirteenth of the time. The magnetic field, the place on the
+  ionospheric maps and the position of the Sun are no longer calculated again for every
+  hour when they don't change.
+
 ## 14.3-yt1gs.3
 
 - ITURHFPropGUI: added the ground below each antenna: poor, average, good, sea water,

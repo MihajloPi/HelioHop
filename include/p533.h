@@ -105,9 +105,9 @@ inline constexpr int kRtnErrReadIonParameters =
     141;  // ERROR: Can Not Open Ionospheric Parameters File
 
 // Return OKAY > 10 and <= 20
-inline constexpr int kRtnAllocateP533Ok = 11;  // AllocatePathMemory()
-inline constexpr int kRtnPathFreed = 12;    // FreePathMemory()
-inline constexpr int kRtnInputDumpOk = 13;  // InputDump()
+inline constexpr int kRtnAllocateP533Ok = 11;         // AllocatePathMemory()
+inline constexpr int kRtnPathFreed = 12;              // FreePathMemory()
+inline constexpr int kRtnInputDumpOk = 13;            // InputDump()
 inline constexpr int kRtnReadIonParaOk = 14;          // ReadIonParameters()
 inline constexpr int kRtnReadP1239Ok = 15;            // ReadP1239()
 inline constexpr int kRtnReadAntennaPatternsOk = 16;  // ReadAntennaPatterns()
@@ -505,10 +505,18 @@ struct PathData {
 // calculate_cp_parameters.cpp Prototype
 void CalculateCPParameters(PathData* path, ControlPt* here);
 void CalculateSolarParameters(ControlPt* here, int month, double hour);
+// Calculates only the zenith angle of the Sun (rad), here->sun.sza, for each
+// hour index: 0 is 01 UTC. The points must have the same location.
+void CalculateZenithAngles(ControlPt here[24], int month);
 double BilinearInterpolation(double ll, double lr, double ul, double ur,
                              double r, double c);
 void IonosphericParameters(ControlPt* here, float**** fof2, float**** m3kf2,
                            int hour, int ssn);
+// The same for `count` hours from `hour`, with one point for each. All points
+// must have the location of the first.
+void IonosphericParametersOfHours(ControlPt* here, float**** fof2,
+                                  float**** m3kf2, int hour, int count,
+                                  int ssn);
 void FindfoE(ControlPt* here, int month, int hour, int ssn);
 
 // initialize_path.cpp Prototype
@@ -534,6 +542,8 @@ int ValidatePath(PathData* path);
 
 // magfit.cpp Prototype
 void Magfit(ControlPt* here, double height);
+// The same as Magfit() at 100 km and at 300 km, but faster
+void MagfitBothHeights(ControlPt* here);
 
 // MUFBasic Prototype
 //  Note MUFBasic() determines the control points T + d0/2 and R - d0/2

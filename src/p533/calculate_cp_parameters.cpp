@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -74,8 +75,7 @@ void CalculateCPParameters(PathData* path, ControlPt* here) {
   //   height = 100 km is used in the determination of absorption on the int
   //     paths (< 9000 km).
 
-  Magfit(here, 100.00);
-  Magfit(here, 300.00);
+  MagfitBothHeights(here);
 
   return;
 }
@@ -101,8 +101,13 @@ void CalculateCPParameters(PathData* path, ControlPt* here) {
 //  1.80, which was used extensively to verify the method in this routine.
 void IonosphericParameters(ControlPt* here, float**** fof2, float**** m3kf2,
                            int hour, int ssn) {
+  IonosphericParametersOfHours(here, fof2, m3kf2, hour, 1, ssn);
+}
+
+void IonosphericParametersOfHours(ControlPt* here, float**** fof2,
+                                  float**** m3kf2, int hour, int count,
+                                  int ssn) {
   struct Neighbor {
-    Location l;  // the physical location of the point
     double fof2[2],
         m3kf2[2];    // the values for the ionospheric parameters at the point
     int j, k;        // the j (lng) and k (lat) indexes into the gridpoint map.
@@ -279,35 +284,6 @@ void IonosphericParameters(ControlPt* here, float**** fof2, float**** m3kf2,
     }
   }
 
-  // Determine the lat and lng in degrees
-  ul.l.lat = ul.k * inc - kPi / 2.0;
-  ul.l.lng = ul.j * inc - kPi;
-  ll.l.lat = ll.k * inc - kPi / 2.0;
-  ll.l.lng = ll.j * inc - kPi;
-  ur.l.lat = ur.k * inc - kPi / 2.0;
-  ur.l.lng = ur.j * inc - kPi;
-  lr.l.lat = lr.k * inc - kPi / 2.0;
-  lr.l.lng = lr.j * inc - kPi;
-
-  // At this point you have the neighborhood around the point now you can
-  // populate the foF2 and M3kF2 for each of the adjacent points
-  n = hour;
-
-  for (m = 0; m < 2; m++) {  // SSN
-    // Upper Left
-    ul.fof2[m] = fof2[n][ul.j][ul.k][m];
-    ul.m3kf2[m] = m3kf2[n][ul.j][ul.k][m];
-    // Upper Right
-    ur.fof2[m] = fof2[n][ur.j][ur.k][m];
-    ur.m3kf2[m] = m3kf2[n][ur.j][ur.k][m];
-    // Lower Left
-    ll.fof2[m] = fof2[n][ll.j][ll.k][m];
-    ll.m3kf2[m] = m3kf2[n][ll.j][ll.k][m];
-    // Lower Right
-    lr.fof2[m] = fof2[n][lr.j][lr.k][m];
-    lr.m3kf2[m] = m3kf2[n][lr.j][lr.k][m];
-  }
-
   // Now you are ready to interpolate the value at the point of interest
   // determine the fractional "column" j and fractional "row" k for the bilinear
   // interpolation calculation
@@ -317,26 +293,48 @@ void IonosphericParameters(ControlPt* here, float**** fof2, float**** m3kf2,
   fracj = std::fabs(here->l.lng / inc) -
           static_cast<int>(
               std::fabs(here->l.lng / inc));  // Fractional column distance
-  for (m = 0; m < 2; m++) {
-    ned.fof2[m] = BilinearInterpolation(ll.fof2[m], lr.fof2[m], ul.fof2[m],
-                                        ur.fof2[m], frack, fracj);
-    ned.m3kf2[m] = BilinearInterpolation(ll.m3kf2[m], lr.m3kf2[m], ul.m3kf2[m],
-                                         ur.m3kf2[m], frack, fracj);
-  }
-
-  // End of calculation for foF2 and M3kF2
-
-  // Now interpolate by the SSN. Note the SSN maximum has been restricted to a
-  // maximm of 160 ITU-R P.533-12. "For most purposes it is adequate to assume
-  // a linear relationship with R12 for both foF2 and M(3000)F2." ITU-R
-  // P.1239-2 (10-2009)
-  // Note the index on foF2 and M3kF2 in the neighbor structure is for the SSN
-  // = 0 (index = 0) and SSN = 100 (index = 1)
   ssn = Min(ssn, kMaxSsn);
-  here->fof2 = (ned.fof2[1] * ssn + ned.fof2[0] * (100.0 - ssn)) / 100.0;
-  here->m3kf2 = (ned.m3kf2[1] * ssn + ned.m3kf2[0] * (100.0 - ssn)) / 100.0;
 
-  // End of calculation for foF2 and M3kF2
+  for (n = hour; n < hour + count; n++) {
+    // At this point you have the neighborhood around the point now you can
+    // populate the foF2 and M3kF2 for each of the adjacent points
+    for (m = 0; m < 2; m++) {  // SSN
+      // Upper Left
+      ul.fof2[m] = fof2[n][ul.j][ul.k][m];
+      ul.m3kf2[m] = m3kf2[n][ul.j][ul.k][m];
+      // Upper Right
+      ur.fof2[m] = fof2[n][ur.j][ur.k][m];
+      ur.m3kf2[m] = m3kf2[n][ur.j][ur.k][m];
+      // Lower Left
+      ll.fof2[m] = fof2[n][ll.j][ll.k][m];
+      ll.m3kf2[m] = m3kf2[n][ll.j][ll.k][m];
+      // Lower Right
+      lr.fof2[m] = fof2[n][lr.j][lr.k][m];
+      lr.m3kf2[m] = m3kf2[n][lr.j][lr.k][m];
+    }
+
+    for (m = 0; m < 2; m++) {
+      ned.fof2[m] = BilinearInterpolation(ll.fof2[m], lr.fof2[m], ul.fof2[m],
+                                          ur.fof2[m], frack, fracj);
+      ned.m3kf2[m] = BilinearInterpolation(
+          ll.m3kf2[m], lr.m3kf2[m], ul.m3kf2[m], ur.m3kf2[m], frack, fracj);
+    }
+
+    // End of calculation for foF2 and M3kF2
+
+    // Now interpolate by the SSN. Note the SSN maximum has been restricted to a
+    // maximm of 160 ITU-R P.533-12. "For most purposes it is adequate to assume
+    // a linear relationship with R12 for both foF2 and M(3000)F2." ITU-R
+    // P.1239-2 (10-2009)
+    // Note the index on foF2 and M3kF2 in the neighbor structure is for the SSN
+    // = 0 (index = 0) and SSN = 100 (index = 1)
+    here[n - hour].fof2 =
+        (ned.fof2[1] * ssn + ned.fof2[0] * (100.0 - ssn)) / 100.0;
+    here[n - hour].m3kf2 =
+        (ned.m3kf2[1] * ssn + ned.m3kf2[0] * (100.0 - ssn)) / 100.0;
+
+    // End of calculation for foF2 and M3kF2
+  }
 
   return;
 }
@@ -482,38 +480,16 @@ void FindfoE(ControlPt* here, int month, int hour, int ssn) {
   return;
 }
 
-// CalculateSolarParameters() - Calculate the solar parmeters at the control
-//   point for the given time and month.
-//
-//   INPUT
-//     ControlPt *here - The control point of interest
-//     int month - Month index
-//     double hour - Decimal hours
-//
-//   OUTPUT
-//     here->sun.ha - Hour angle (radians)
-//     here->sun.sha -  Sunrise/Sunset hour angle (radians)
-//     here->sun.sza - Solar zenith angle (radians)
-//     here->sun.decl - Solar declination (radians)
-//     here->sun.eot- Equation of time (minutes)
-//     here->sun.lsr - local sunrise (hours)
-//     here->sun.lsn - local solar noon (hours)
-//     here->sun.lss - local sunset (hours)
-//
-//   SUBROUTINES
-//     None
-//
-// Thanks to the following references
-// See www.analemma.com/Pages/framesPage.html
-// See holbert.faculty.asu.edu/eee463/SolarCalcs.pdf
-// Although W is + and E is - and the time zones are also reversed
-// See www.esrl.noaa.gov/gmd/grad/solcalc/solareqns.PDF
-void CalculateSolarParameters(ControlPt* here, int month, double hour) {
-  double cosphi;  // cosine of the solar zenith angle
-  double tst;     // True solar time
-  double toffset;
-  double ltime;  // Local time
-  double tzone;  // Time zone
+namespace {
+
+// What depends on the time, but not on the place
+struct SunOfHour {
+  double eot;   // Equation of time (minutes)
+  double decl;  // Solar declination (rad)
+};
+
+SunOfHour FindSun(int month, double hour) {
+  SunOfHour sun;
   double lambda;
   double epsilon;
   double nu;
@@ -530,11 +506,6 @@ void CalculateSolarParameters(ControlPt* here, int month, double hour) {
   // The day of the year (doty) array allows us to determine the day count of
   // the day of interest
   int doty[12] = {0, 31, 59, 90, 120, 152, 181, 212, 243, 273, 304, 334};
-
-  // Determine the local time, hours, minutes, seconds and time zone
-  ltime =
-      hour + static_cast<int>(here->l.lng / (15.0 * kDegToRad));  // Local time
-  tzone = static_cast<int>(here->l.lng / (15.0 * kDegToRad));     // hours
 
   // At present this code only works for the 15th day of the month
   // If this changes a day field should be added to the path structure
@@ -573,13 +544,59 @@ void CalculateSolarParameters(ControlPt* here, int month, double hour) {
   // Equation of Time = tilt effect + eclliptic effect
   // Where 0.398892 is the minutes per degree of Earth's rotation
   // 1440 minutes per day /361 degrees per day
-  here->sun.eot = b * ((epsilon - beta) + (lambda - nu)) * kRadToDeg;
+  sun.eot = b * ((epsilon - beta) + (lambda - nu)) * kRadToDeg;
 
   // Solar declination in radians
-  here->sun.decl =
+  sun.decl =
       std::asin(s * std::sin((std::sin(a * (d - 2) * kDegToRad) * 0.016713 +
                               a * (d - 2) * kDegToRad) -
                              v));
+
+  return sun;
+}
+
+}  // namespace
+
+// CalculateSolarParameters() - Calculate the solar parmeters at the control
+//   point for the given time and month.
+//
+//   INPUT
+//     ControlPt *here - The control point of interest
+//     int month - Month index
+//     double hour - Decimal hours
+//
+//   OUTPUT
+//     here->sun.ha - Hour angle (radians)
+//     here->sun.sha -  Sunrise/Sunset hour angle (radians)
+//     here->sun.sza - Solar zenith angle (radians)
+//     here->sun.decl - Solar declination (radians)
+//     here->sun.eot- Equation of time (minutes)
+//     here->sun.lsr - local sunrise (hours)
+//     here->sun.lsn - local solar noon (hours)
+//     here->sun.lss - local sunset (hours)
+//
+//   SUBROUTINES
+//     None
+//
+// Thanks to the following references
+// See www.analemma.com/Pages/framesPage.html
+// See holbert.faculty.asu.edu/eee463/SolarCalcs.pdf
+// Although W is + and E is - and the time zones are also reversed
+// See www.esrl.noaa.gov/gmd/grad/solcalc/solareqns.PDF
+void CalculateSolarParameters(ControlPt* here, int month, double hour) {
+  double cosphi;  // cosine of the solar zenith angle
+  double tst;     // True solar time
+  double toffset;
+  double ltime;  // Local time
+  double tzone;  // Time zone
+  // Determine the local time, hours, minutes, seconds and time zone
+  ltime =
+      hour + static_cast<int>(here->l.lng / (15.0 * kDegToRad));  // Local time
+  tzone = static_cast<int>(here->l.lng / (15.0 * kDegToRad));     // hours
+
+  const SunOfHour sun = FindSun(month, hour);
+  here->sun.eot = sun.eot;
+  here->sun.decl = sun.decl;
 
   // Find the hour angle which can be found from the solar time corrected for
   // the local longitude and the eot
@@ -638,6 +655,39 @@ void CalculateSolarParameters(ControlPt* here, int month, double hour) {
   here->ltime = hour;
 
   return;
+}
+
+void CalculateZenithAngles(ControlPt here[24], int month) {
+  struct Trig {
+    SunOfHour sun[24];
+    double sin_decl[24];
+    double cos_decl[24];
+    int month = -1;
+  };
+  // These are the same for every place, so keep those of the last month.
+  thread_local Trig trig;
+  if (trig.month != month) {
+    for (int i = 0; i < 24; ++i) {
+      trig.sun[i] = FindSun(month, (i + 1) % 24);
+      trig.sin_decl[i] = std::sin(trig.sun[i].decl);
+      trig.cos_decl[i] = std::cos(trig.sun[i].decl);
+    }
+    trig.month = month;
+  }
+  const double sin_lat = std::sin(here[0].l.lat);
+  const double cos_lat = std::cos(here[0].l.lat);
+  const double zone = here[0].l.lng / (15.0 * kDegToRad);
+  const int whole = static_cast<int>(zone);
+  // The formulas are those of CalculateSolarParameters().
+  for (int i = 0; i < 24; ++i) {
+    const double hour = (i + 1) % 24;
+    const double tst =
+        (hour + whole) * 60 + ((zone - whole) * 60.0 + trig.sun[i].eot);
+    const double ha = ((tst / 4.0) - 180) * kDegToRad;
+    const double cosphi =
+        sin_lat * trig.sin_decl[i] + cos_lat * trig.cos_decl[i] * std::cos(ha);
+    here[i].sun.sza = std::acos(std::max(-1.0, std::min(1.0, cosphi)));
+  }
 }
 
 // LocalTime() - Finds the local mean time at a control point.

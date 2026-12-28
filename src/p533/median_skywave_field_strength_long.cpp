@@ -1,6 +1,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <initializer_list>
 
 #include "common.h"
 #include "p533.h"
@@ -182,65 +183,60 @@ void MedianSkywaveFieldStrengthLong(PathData* path) {
     // Store the path->hour
     hour = path->hour;
 
-    for (j = 0; j < 24; j++) {  // hours
+    // The points of one location only differ in the ionosphere and the Sun.
+    // Find what is the same for all hours once, and the rest only for the
+    // hours that need it.
+    const bool all_hours = kBarfcp;  // Only for the printed control points
 
-      path->hour = j;
+    // First the point for path->hour, with all its parameters
+    const auto fill = [&](int index, double fraction, double height) {
+      ZeroCP(&cp[index][hour]);
+      GreatCirclePoint(path->l_tx, path->l_rx, &cp[index][hour], path->distance,
+                       fraction);
+      CalculateCPParameters(path, &cp[index][hour]);
+      cp[index][hour].hr = height;
+      for (j = 0; j < 24; j++) {
+        if (j == hour) continue;
+        cp[index][j] = cp[index][hour];
+        if (all_hours) {
+          path->hour = j;
+          CalculateCPParameters(path, &cp[index][j]);
+          path->hour = hour;
+        }
+      }
+    };
 
-      for (i = 0; i <= nl; i++) {  // 90-km penetration points
+    // FindfL() needs the Sun at the 90-km penetration points for 24 hours.
+    // There are two for each hop.
+    for (i = 0; i <= nl; i++) {
+      // First the end nearest the tx for this hop.
+      fracd = (i * dl + dh90) / path->distance;
+      fill(2 * i, fracd, 90.0);
+      CalculateZenithAngles(cp[2 * i], path->month);
 
-        // Zero the elements of the two control points
-        ZeroCP(&cp[2 * i][j]);
-        ZeroCP(&cp[(2 * i) + 1][j]);
+      // Next the end nearest to the receiver for this hop
+      fracd = ((i + 1) * dl - dh90) / path->distance;
+      fill((2 * i) + 1, fracd, 90.0);
+      CalculateZenithAngles(cp[(2 * i) + 1], path->month);
+    }
 
-        // There are two control points per hop.
-        // First the end nearest the tx for this hop.
-        fracd = (i * dl + dh90) / path->distance;
-        GreatCirclePoint(path->l_tx, path->l_rx, &cp[2 * i][j], path->distance,
-                         fracd);
-        CalculateCPParameters(path, &cp[2 * i][j]);
-
-        cp[2 * i][j].hr = 90.0;
-
-        // Next the end nearest to the receiver for this hop
-        fracd = ((i + 1) * dl - dh90) / path->distance;
-        GreatCirclePoint(path->l_tx, path->l_rx, &cp[(2 * i) + 1][j],
-                         path->distance, fracd);
-        CalculateCPParameters(path, &cp[(2 * i) + 1][j]);
-
-        cp[(2 * i) + 1][j].hr = 90.0;
-
-      }  // (i=0; i < n; i++)
-
-      // Initialize control points (T + d0/2 & R - d0/2) from Table 1a) as the
-      // last two control points in the array. First determine the fractional
-      // distances and then find the point on the great circle between tx and
-      // rx.
-      fracd = (1.0 /
-               (2.0 *
-                (nm + 1)));  // T + d0/2 as a fraction of the total path length
-      GreatCirclePoint(path->l_tx, path->l_rx, &(cp[kTdM2][j]), path->distance,
-                       fracd);
-      fracd = (1.0 - (1.0 / (2.0 * (nm + 1))));  // R - d0/2 as a fraction of
-                                                 // the total path length
-      GreatCirclePoint(path->l_tx, path->l_rx, &(cp[kRdM2][j]), path->distance,
-                       fracd);
-      // All distances for the control points are relative to the tx.
-
-      // Find foF2, M(3000)F2 and foE these control points.
-      CalculateCPParameters(path, &cp[kTdM2][j]);
-      CalculateCPParameters(path, &cp[kRdM2][j]);
-
-      cp[kTdM2][j].x = 0.0;
-      cp[kTdM2][j].foe = 0.0;
-      cp[kTdM2][j].hr = 300.0;  // For this calculation the reflection height is
-                                // fixed at 300 km.
-
-      cp[kRdM2][j].x = 0.0;
-      cp[kRdM2][j].foe = 0.0;
-      cp[kRdM2][j].hr = 300.0;  // For this calculation the reflection height is
-                                // fixed at 300 km.
-
-    }  // (j=0; j<24; j++)
+    // FindMUFsandfM() needs the F2 layer for 24 hours at the control points
+    // (T + d0/2 & R - d0/2) from Table 1a), the last two in the array. First
+    // determine the fractional distances and then find the point on the great
+    // circle between tx and rx. For this calculation the reflection height is
+    // fixed at 300 km.
+    fracd = (1.0 / (2.0 * (nm + 1)));
+    fill(kTdM2, fracd, 300.0);
+    fracd = (1.0 - (1.0 / (2.0 * (nm + 1))));
+    fill(kRdM2, fracd, 300.0);
+    for (const int index : {kTdM2, kRdM2}) {
+      IonosphericParametersOfHours(cp[index], path->fof2, path->m3kf2, 0, 24,
+                                   path->ssn);
+      for (j = 0; j < 24; j++) {
+        cp[index][j].x = 0.0;
+        cp[index][j].foe = 0.0;
+      }
+    }
 
     // Restore the path->hour
     path->hour = hour;
@@ -642,7 +638,7 @@ static void FindfL(PathData* path, ControlPt cp[kMaxCp][24], int hops,
       dt = std::cos(chi);
       if ((chi > 0.0) && (chi < kPi / 2.0)) {
         // Sum the control points
-        sum_cos_chi[t] += std::sqrt(std::cos(chi));
+        sum_cos_chi[t] += std::sqrt(dt);
       }
     }
   }

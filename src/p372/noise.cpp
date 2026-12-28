@@ -367,11 +367,13 @@ static void GetFamParameters(NoiseParams* noise_p, FamStats* fs, double lng,
   }
 
   // Calculate the longitude series
+  double wave[15];  // This assumes ln = 15
+  for (k = 0; k < ln; k++) wave[k] = std::sin((k + 1.0) * q);
   for (j = 0; j < lm; j++) {
     zz[j] = 0.0;  // Initialize ZZ[j]
     r = 0.0;
     for (k = 0; k < ln; k++) {
-      r = r + std::sin((k + 1.0) * q) * noise_p->fakp[fs->tmblk][k][j];
+      r = r + wave[k] * noise_p->fakp[fs->tmblk][k][j];
     }
     zz[j] = r + noise_p->fakp[fs->tmblk][15][j];
   }
