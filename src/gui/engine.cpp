@@ -338,6 +338,17 @@ Details Engine::GetDetails(const Circuit& circuit, double mhz, int hour) {
   };
   for (int i = 0; i < kMaxEmds; ++i) add(path.md_e[i], i + 1, "E");
   for (int i = 0; i < kMaxF2Mds; ++i) add(path.md_f2[i], i + 1, "F2");
+  // P.533 only stores the height of F2 modes up to 4,000 km, but the angle
+  // follows from it on every path.
+  for (ModeResult& mode : details.modes) {
+    if (mode.height > 0.0) continue;
+    const double half_hop =
+        path.distance / std::stoi(mode.name) / (2.0 * kEarthRadius);
+    const double angle = mode.elevation * kPi / 180.0;
+    mode.height = kEarthRadius / (std::cos(half_hop) -
+                                  std::tan(angle) * std::sin(half_hop)) -
+                  kEarthRadius;
+  }
   return details;
 }
 

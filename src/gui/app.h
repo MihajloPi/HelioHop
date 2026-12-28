@@ -35,6 +35,14 @@ struct Options {
   MapCamera camera;
 };
 
+// The size of the program's window, without the scale of the monitor. Saved in
+// the settings file.
+struct WindowSize {
+  float width = 1500.0f;
+  float height = 900.0f;
+  bool maximized = false;
+};
+
 // The windows of the program and their connection to the calculations.
 class App {
  public:
@@ -44,6 +52,9 @@ class App {
   void RegisterSettings();
   void ApplyStyle(float scale);
   void DrawFrame();
+
+  const WindowSize& window_size() const { return window_size_; }
+  void set_window_size(const WindowSize& size);
 
   // Says if a calculation is running or about to start.
   bool Busy() const;
@@ -56,6 +67,8 @@ class App {
   ColorSet Colors() const;
   void DrawMenu();
   void BuildLayout(ImGuiID dockspace);
+  // Keeps the proportions of the windows when the size of the program changes.
+  void ScaleLayout(ImGuiID dockspace);
   void DrawSettings();
   void DrawStation(const char* label, std::string* text, Place* place,
                    AntennaChoice* antenna);
@@ -99,6 +112,8 @@ class App {
   int details_hour_ = 0;
   Details details_;
   Day day_;
+  WindowSize window_size_;
+  ImVec2 layout_size_;
 };
 
 }  // namespace gui

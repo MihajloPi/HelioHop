@@ -6,6 +6,7 @@
 // --screenshot saves a picture of the window after the calculations and exits.
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -122,6 +123,37 @@ void LoadFonts() {
            "/System/Library/Fonts/Supplemental/Courier New.ttf"});
 }
 
+// Shows the window with the size that it had last time.
+void ShowWindow(GLFWwindow* window, const gui::WindowSize& size, float scale) {
+  int width = static_cast<int>(size.width * scale);
+  int height = static_cast<int>(size.height * scale);
+  int x = 0;
+  int y = 0;
+  int most_width = 0;
+  int most_height = 0;
+  glfwGetMonitorWorkarea(glfwGetPrimaryMonitor(), &x, &y, &most_width,
+                         &most_height);
+  if (most_width > 0) width = std::min(width, most_width);
+  if (most_height > 0) height = std::min(height, most_height);
+  glfwSetWindowSize(window, width, height);
+  if (size.maximized) glfwMaximizeWindow(window);
+  glfwShowWindow(window);
+}
+
+gui::WindowSize GetSize(GLFWwindow* window, const gui::App& app, float scale) {
+  gui::WindowSize size = app.window_size();
+  if (glfwGetWindowAttrib(window, GLFW_ICONIFIED)) return size;
+  size.maximized = glfwGetWindowAttrib(window, GLFW_MAXIMIZED) != 0;
+  // A maximised window keeps the size that it goes back to.
+  if (size.maximized) return size;
+  int width = 0;
+  int height = 0;
+  glfwGetWindowSize(window, &width, &height);
+  size.width = std::round(width / scale);
+  size.height = std::round(height / scale);
+  return size;
+}
+
 int Fail(const std::string& message) {
   std::fprintf(stderr, "ITURHFPropGUI: %s\n", message.c_str());
   return 1;
@@ -164,7 +196,8 @@ int main(int argc, char* argv[]) {
   glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
   glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 2);
   glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-  if (!screenshot.empty()) glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
+  // It is shown when its size is known from the settings.
+  glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
   const float scale =
       screenshot.empty()
           ? ImGui_ImplGlfw_GetContentScaleForMonitor(glfwGetPrimaryMonitor())
@@ -196,6 +229,7 @@ int main(int argc, char* argv[]) {
     app.RegisterSettings();
     if (!settings.empty()) ImGui::LoadIniSettingsFromDisk(settings.c_str());
     app.ApplyStyle(scale);
+    if (screenshot.empty()) ShowWindow(window, app.window_size(), scale);
     ImGui_ImplGlfw_InitForOpenGL(window, true);
     ImGui_ImplOpenGL3_Init("#version 150");
 
@@ -211,6 +245,7 @@ int main(int argc, char* argv[]) {
       ImGui_ImplGlfw_NewFrame();
       ImGui::NewFrame();
       app.DrawFrame();
+      if (screenshot.empty()) app.set_window_size(GetSize(window, app, scale));
       ImGui::Render();
       int width = 0;
       int height = 0;

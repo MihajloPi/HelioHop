@@ -112,6 +112,8 @@ void App::ApplyStyle(float scale) {
   ApplyTheme(theme(), &style);
   style.ScaleAllSizes(scale);
   style.FontScaleDpi = scale;
+  // Within a frame, Dear ImGui puts the old size back unless this is set.
+  style._NextFrameFontSizeBase = style.FontSizeBase;
   // The first font is for reading, the second has a fixed width.
   ImGuiIO& io = ImGui::GetIO();
   const int font_index = theme().mono && io.Fonts->Fonts.Size > 1 ? 1 : 0;
@@ -208,6 +210,12 @@ void App::ReadSetting(ImGuiContext*, ImGuiSettingsHandler* handler, void*,
     o.camera.lng = within(-180, 180);
   } else if (key == "map_zoom") {
     o.camera.zoom = within(1, 40);
+  } else if (key == "window_width") {
+    app->window_size_.width = static_cast<float>(within(400, 10000));
+  } else if (key == "window_height") {
+    app->window_size_.height = static_cast<float>(within(300, 10000));
+  } else if (key == "maximized") {
+    app->window_size_.maximized = number != 0.0;
   } else if (key == "windows") {
     for (int i = 0; i < kWindows && i < static_cast<int>(text.size()); ++i) {
       app->open_[i] = text[i] != '0';
@@ -242,6 +250,9 @@ void App::WriteSettings(ImGuiContext*, ImGuiSettingsHandler* handler,
                o.effects);
   out->appendf("band_set=%d\nown_mhz=%s\nglobe=%d\n",
                static_cast<int>(o.band_set), o.own_mhz.c_str(), o.camera.globe);
+  out->appendf("window_width=%.0f\nwindow_height=%.0f\nmaximized=%d\n",
+               app->window_size_.width, app->window_size_.height,
+               app->window_size_.maximized);
   out->appendf("map_lat=%.3f\nmap_lng=%.3f\nmap_zoom=%.3f\nwindows=",
                o.camera.lat, o.camera.lng, o.camera.zoom);
   for (const bool open : app->open_) out->append(open ? "1" : "0");
@@ -429,6 +440,32 @@ void App::BuildLayout(ImGuiID dockspace) {
   std::fill(std::begin(open_), std::end(open_), true);
 }
 
+void App::ScaleLayout(ImGuiID dockspace) {
+  const ImVec2 size = ImGui::GetMainViewport()->Size;
+  if (size.x < 1.0f || size.y < 1.0f) return;  // Minimised
+  const ImVec2 old = layout_size_;
+  layout_size_ = size;
+  if (old.x < 1.0f || (old.x == size.x && old.y == size.y)) return;
+  const ImVec2 ratio(size.x / old.x, size.y / old.y);
+  const auto scale = [ratio](const auto& self, ImGuiDockNode* node) -> void {
+    if (node == nullptr) return;
+    node->SizeRef.x *= ratio.x;
+    node->SizeRef.y *= ratio.y;
+    self(self, node->ChildNodes[0]);
+    self(self, node->ChildNodes[1]);
+  };
+  scale(scale, ImGui::DockBuilderGetNode(dockspace));
+}
+
+void App::set_window_size(const WindowSize& size) {
+  if (size.width == window_size_.width && size.height == window_size_.height &&
+      size.maximized == window_size_.maximized) {
+    return;
+  }
+  window_size_ = size;
+  ImGui::MarkIniSettingsDirty();
+}
+
 void App::DrawFrame() {
   if (style_changed_) {
     ApplyStyle(scale_);
@@ -442,6 +479,7 @@ void App::DrawFrame() {
     BuildLayout(dockspace);
     reset_layout_ = false;
   }
+  ScaleLayout(dockspace);
   ImGui::DockSpaceOverViewport(dockspace, ImGui::GetMainViewport());
 
   using Draw = void (App::*)();

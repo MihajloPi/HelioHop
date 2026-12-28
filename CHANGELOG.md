@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 14.3-yt1gs.2
 
 - Added [ITURHFPropGUI](docs/gui.md), a program with a map, charts and tables. It is
   optional: configure with `-DITURHFPROP_GUI=ON`.

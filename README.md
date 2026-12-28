@@ -10,7 +10,7 @@ It implements two ITU-R Recommendations:
   ratio and reliability)
 - **P.372**: radio noise (atmospheric, man-made and galactic)
 
-> **This is version 14.3-yt1gs.1, a fork of ITU-R 14.3, and its results differ.**
+> **This is version 14.3-yt1gs.2, a fork of ITU-R 14.3, and its results differ.**
 > It corrects the time of day in several calculations, mainly the position of the
 > Sun. On 80 and 40 m, signals now fade and return about an hour earlier. See the
 > [changelog](CHANGELOG.md) and the [comparison with VOACAP](docs/comparison.md).
