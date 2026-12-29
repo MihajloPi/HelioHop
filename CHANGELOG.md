@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added [heliohop-shell](docs/shell.md), which gives the predictions of HelioHop in a terminal,
+  without a window. You can type commands or use it in scripts.
 - HelioHop shows the Sun and the Moon on all maps, where they are overhead. The Moon has its
   phase.
 - HelioHop has a calendar for the date. The start and the stop of the animation now have
@@ -13,6 +15,8 @@
 - HelioHop: the chart of the frequency and the hour names its axes, the three MUF lines and
   the chosen frequency. Each MUF line has its own style.
 - HelioHop: the names of the layers are above the vertical profile, not on it.
+- HelioHop: the map and the vertical profile no longer show old results when the file of an
+  antenna can't be read. A wrong frequency in the settings now gets a message.
 
 ## 14.3-yt1gs.4
 

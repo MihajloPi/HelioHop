@@ -6,13 +6,9 @@
 
 #include "engine.h"
 #include "imgui.h"
+#include "values.h"
 
 namespace gui {
-
-// What the colours show.
-enum class Metric { kReliability, kSnr, kField, kSUnits, kModes };
-inline constexpr int kMetrics = 5;
-inline constexpr int kPalettes = 8;
 
 // The colours of the scale: a palette, and one colour for each mode.
 struct ColorSet {
@@ -20,28 +16,9 @@ struct ColorSet {
   const unsigned* modes = nullptr;  // FT8, CW, RTTY and SSB, as 0xRRGGBB
 };
 
-const char* MetricName(Metric metric);
-const char* PaletteName(int palette);
-
-// Returns the number that the colours show, in the unit of the metric.
-float MetricValue(Metric metric, const Prediction& prediction,
-                  const Circuit& circuit);
-
-// Returns the step on the colour scale, or -1 below the scale.
-int MetricLevel(Metric metric, float value);
-int MetricLevels(Metric metric);
-const char* LevelName(Metric metric, int level);
 ImU32 LevelColor(Metric metric, const ColorSet& colors, int level);
 // Black or white, whichever is easier to read on the colour.
 ImU32 TextOn(ImU32 color);
-
-// Returns the value as short text, for a table cell.
-std::string ShortValue(Metric metric, const Prediction& prediction,
-                       const Circuit& circuit);
-
-std::string FormatField(float dbuv);  // For example, "12 uV/m"
-std::string FormatSUnits(float dbm);  // For example, "S7" or "S9+10"
-const char* OpenModes(const Prediction& prediction, const Circuit& circuit);
 
 float LegendHeight();
 // Draws the colour scale over the width of the window.

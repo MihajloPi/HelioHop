@@ -45,11 +45,14 @@ jobs:
         $ErrorActionPreference = 'Stop'
         function Test-Folder($folder) {
           foreach ($file in 'HelioHop.exe', 'heliohop-cli.exe',
+                   'heliohop-shell.exe',
                    'share\iturhfprop\data\ionos12.bin') {
             if (-not (Test-Path "$folder\$file")) { throw "No $folder\$file" }
           }
           & "$folder\heliohop-cli.exe" -v
           if ($LASTEXITCODE) { throw "heliohop-cli: $LASTEXITCODE" }
+          & "$folder\heliohop-shell.exe" --fresh "sunspots 49" hour
+          if ($LASTEXITCODE) { throw "heliohop-shell: $LASTEXITCODE" }
         }
         Expand-Archive build\packages\*-portable.zip portable
         $folder = (Get-ChildItem portable -Directory).FullName
@@ -108,6 +111,7 @@ jobs:
         /tmp/unpacked/bin/heliohop-cli -v
         mv ITURHFProp/Data /tmp/hidden  # It must use its own data.
         cd /
+        /tmp/unpacked/bin/heliohop-shell --fresh "sunspots 49" hour
         xvfb-run -a -s '-screen 0 1600x1000x24' \
           /tmp/unpacked/bin/HelioHop --screenshot /tmp/tar.bmp
         test -s /tmp/tar.bmp
@@ -117,6 +121,7 @@ jobs:
         apt-get install -y ./build/packages/*.deb
         cd /
         heliohop-cli -v
+        heliohop-shell --fresh "sunspots 49" hour
         xvfb-run -a -s '-screen 0 1600x1000x24' \
           HelioHop --screenshot "$GITHUB_WORKSPACE/linux-window.bmp"
         test -s "$GITHUB_WORKSPACE/linux-window.bmp"

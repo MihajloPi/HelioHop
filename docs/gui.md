@@ -20,8 +20,8 @@ need a GitHub account for that.
 | `heliohop_…_amd64.deb` | Debian 12, Ubuntu 24.04 or newer: `sudo apt install ./FILE` |
 | `…-linux-x64.tar.gz` | Other Linux systems. Unpack it and run `bin/HelioHop` |
 
-The files also contain the command line programs heliohop-cli and
-heliohop-noise, and the data. The Windows files have no
+The files also contain [heliohop-shell](shell.md), which works without a window, the command
+line programs heliohop-cli and heliohop-noise, and the data. The Windows files have no
 digital signature, so Windows can show a warning when you open them.
 
 ## Build

@@ -80,6 +80,7 @@ if(NOT WIN32)
   set_target_properties(P533 PROPERTIES OUTPUT_NAME p533)
 endif()
 
+add_subdirectory(src/shell)
 if(ITURHFPROP_GUI)
   add_subdirectory(src/gui)
 endif()
@@ -110,4 +111,14 @@ if(BUILD_TESTING)
       -DOUT_DIR=${CMAKE_BINARY_DIR}/test-output
       -P ${PROJECT_SOURCE_DIR}/cmake/RunSample.cmake)
   endforeach()
+  # The shell program, with fixed settings and without a download
+  set(shell $<TARGET_FILE:HelioHopShell> --fresh
+    --data ${PROJECT_SOURCE_DIR}/ITURHFProp/Data
+    "tx KN03xh" "rx IO91wm" "date 2027-01-15" "time 12:00" "sunspots 49")
+  add_test(NAME shell_results COMMAND ${shell}
+    "bands 40 20 bc31" hour table "day 20" "hops 20" "map 20 modes")
+  set_tests_properties(shell_results PROPERTIES PASS_REGULAR_EXPRESSION
+    "20 m +85% +22 dB.*2F2.*T transmitter")
+  add_test(NAME shell_mistake COMMAND ${shell} "bands 99")
+  set_tests_properties(shell_mistake PROPERTIES WILL_FAIL TRUE)
 endif()

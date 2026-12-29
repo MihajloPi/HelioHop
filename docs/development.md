@@ -7,7 +7,8 @@
 | `include` | Public headers |
 | `src/p372`, `src/p533` | The libraries |
 | `src/iturhfprop`, `src/iturnoise` | The programs |
-| `src/gui` | [HelioHop](gui.md), only built with `ITURHFPROP_GUI=ON` |
+| `src/gui` | [HelioHop](gui.md), only built with `ITURHFPROP_GUI=ON`. The files without Dear ImGui are also part of heliohop-shell |
+| `src/shell` | [heliohop-shell](shell.md) |
 | `ITURHFProp/Data` | Coefficients, ionospheric maps and antenna patterns |
 | `ITURHFProp/Bin` | Sample inputs and their reference outputs |
 | `ITURHFProp/D1` | Comparison with the D1 measurements |

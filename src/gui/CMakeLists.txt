@@ -12,7 +12,6 @@ set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(imgui glfw)
-find_package(Threads REQUIRED)
 
 add_library(imgui STATIC
   ${imgui_SOURCE_DIR}/imgui.cpp
@@ -46,30 +45,18 @@ ${bytes}};
 ")
 
 add_executable(HelioHop WIN32
-  antennas.cpp
   app.cpp
   calendar.cpp
-  coastlines.cpp
-  download.cpp
-  engine.cpp
-  ground.cpp
-  ionosphere.cpp
   main.cpp
   map_view.cpp
   metric.cpp
-  place.cpp
   profile_view.cpp
-  sky.cpp
-  space_weather.cpp
   splash.cpp
   texture.cpp
   theme.cpp)
-target_compile_definitions(HelioHop PRIVATE
-  GUI_SOURCE_DATA="${PROJECT_SOURCE_DIR}/ITURHFProp/Data"
-  GUI_INSTALLED_DATA="${CMAKE_INSTALL_FULL_DATADIR}/iturhfprop/data")
 target_include_directories(HelioHop PRIVATE ${generated})
 target_include_directories(HelioHop SYSTEM PRIVATE ${generated}/stb)
-target_link_libraries(HelioHop PRIVATE P533 imgui Threads::Threads)
+target_link_libraries(HelioHop PRIVATE HelioHopCore imgui)
 if(MSVC)
   target_sources(HelioHop PRIVATE
     ${PROJECT_SOURCE_DIR}/packaging/heliohop.manifest

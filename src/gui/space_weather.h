@@ -17,6 +17,8 @@ struct SpaceWeather {
   struct Spots {
     double number;  // Smoothed over a year, on the scale since 2015
     bool predicted;
+    // On the older scale of P.533 (ITU-R P.371-9), within its limits
+    int R12() const;
   };
   struct Day {
     std::optional<double> flux;  // At 10.7 cm

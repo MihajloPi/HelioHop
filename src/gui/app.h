@@ -205,6 +205,7 @@ class App {
   bool playing_ = false;
   double next_picture_ = 0.0;  // When the animation goes on, in seconds
   std::string new_bands_;      // What the user writes in the settings
+  std::string wrong_bands_;    // The same text, if it has no frequency
   std::string time_text_;
   std::string start_text_;
   std::string stop_text_;

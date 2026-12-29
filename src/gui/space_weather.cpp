@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -181,6 +182,10 @@ double Seconds() {
 }
 
 }  // namespace
+
+int SpaceWeather::Spots::R12() const {
+  return std::clamp(static_cast<int>(std::lround(number * .6)), 1, 311);
+}
 
 SpaceWeatherStore::SpaceWeatherStore(std::string folder)
     : folder_(std::move(folder)), data_(std::make_shared<SpaceWeather>()) {

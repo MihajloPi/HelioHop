@@ -158,6 +158,23 @@ std::string FormatOffset(int minutes) {
   return text;
 }
 
+std::optional<int> ParseTime(const std::string& text) {
+  int hour = 0;
+  int minute = 0;
+  if (text.find(':') != std::string::npos) {
+    if (std::sscanf(text.c_str(), "%d:%d", &hour, &minute) != 2) return {};
+  } else {
+    if (std::sscanf(text.c_str(), "%d", &hour) != 1) return {};
+    if (hour > 24) {
+      minute = hour % 100;
+      hour /= 100;
+    }
+  }
+  const int result = hour * 60 + minute;
+  if (hour < 0 || minute < 0 || minute > 59 || result > kMinutes) return {};
+  return result;
+}
+
 Place SunPlace(double days) {
   const double d = SinceJ2000(days);
   return Below(SunLongitude(d), 0.0, d);

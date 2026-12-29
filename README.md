@@ -50,9 +50,24 @@ portable `.zip`, a `.deb` and a `.tar.gz`.
 
 The [guide](docs/gui.md) explains every window and how to build the program.
 
+## heliohop-shell, without a window
+
+The same predictions in a terminal, for example over SSH or in a script. It is in the same
+downloads.
+
+```
+heliohop> tx KN03xh
+heliohop> rx IO91wm
+heliohop> bands 40 20 bc31 14.074
+heliohop> table
+```
+
+It also shows the hops, one band through the day and a map of the world. The
+[guide](docs/shell.md) lists the commands.
+
 ## heliohop-cli, the command line program
 
-It reads an input file and writes a report, for scripts and exact comparisons.
+It reads an input file and writes a report, for ITU's file formats and exact comparisons.
 
 You need CMake 3.16 or later and a C++17 compiler.
 
@@ -88,6 +103,7 @@ the `ITURHFProp/Data` folder, because the program reads its data from there.
 | [Input file](docs/input_file.md) | Every setting, with its unit, limits and default |
 | [Output](docs/output.md) | Command line options, report columns and return codes |
 | [Window program](docs/gui.md) | HelioHop, with maps, charts and the vertical profile |
+| [Shell program](docs/shell.md) | The commands of heliohop-shell, and scripts |
 | [Comparison with VOACAP](docs/comparison.md) | Graphs and tables for 100 cities on eight bands |
 | [heliohop-noise](docs/heliohop-noise.md) | The noise program and the figures of P.372 |
 | [Library](docs/library.md) | Using P533 and P372 in your own C++ program |
@@ -98,12 +114,13 @@ the `ITURHFProp/Data` folder, because the program reads its data from there.
 
 ## Building
 
-The build creates two programs and two static libraries. They need no DLLs or
+The build creates three programs and two static libraries. They need no DLLs or
 shared libraries of this project.
 
 | Program or library | Purpose |
 | --- | --- |
 | `heliohop-cli` | Reads an input file, runs P.533 and writes a report |
+| `heliohop-shell` | Predictions in a terminal, with typed commands |
 | `heliohop-noise` | Calculates the P.372 noise for one place and time |
 | `P533` | C++ library with the P.533 model |
 | `P372` | C++ library with the P.372 model |

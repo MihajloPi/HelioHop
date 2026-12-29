@@ -9,49 +9,13 @@
 #include <utility>
 
 #include "calendar.h"
+#include "choices.h"
 #include "common.h"
 #include "imgui_internal.h"
 #include "imgui_stdlib.h"
 
 namespace gui {
 namespace {
-
-struct Band {
-  const char* name;
-  double mhz;
-};
-constexpr Band kAmateur[] = {{"160 m", 1.85}, {"80 m", 3.7},   {"60 m", 5.36},
-                             {"40 m", 7.1},   {"30 m", 10.12}, {"20 m", 14.2},
-                             {"17 m", 18.13}, {"15 m", 21.25}, {"12 m", 24.95},
-                             {"10 m", 28.5}};
-constexpr Band kBroadcast[] = {
-    {"120 m", 2.4},  {"90 m", 3.3},   {"75 m", 3.975}, {"60 m", 4.9},
-    {"49 m", 6.05},  {"41 m", 7.325}, {"31 m", 9.65},  {"25 m", 11.85},
-    {"22 m", 13.72}, {"19 m", 15.45}, {"16 m", 17.69}, {"15 m", 18.96},
-    {"13 m", 21.65}, {"11 m", 25.88}};
-
-struct SignalMode {
-  const char* name;
-  double bandwidth;  // Hz
-  double snr;        // dB in that bandwidth
-};
-constexpr SignalMode kSignalModes[] = {{"SSB", 2700, 10},
-                                       {"CW", 500, -3},
-                                       {"RTTY", 500, 2},
-                                       {"FT8", 2500, -20},
-                                       {"AM broadcast", 9000, 20}};
-
-struct Noise {
-  const char* name;
-  double value;
-};
-constexpr Noise kNoises[] = {{"City", kCity},   {"Residential", kResidential},
-                             {"Rural", kRural}, {"Quiet rural", kQuietRural},
-                             {"Quiet", kQuiet}, {"Noisy", kNoisy}};
-
-constexpr const char* kAntennaNames[kAntennaKinds] = {
-    "Dipole", "3-element Yagi (dipole below 14 MHz)", "Quarter-wave vertical",
-    "Isotropic, 0 dBi", "Type 13 file"};
 
 constexpr int kSteps[] = {1440, 60, 30, 15, 10, 5, 1};  // Minutes
 constexpr const char* kStepNames[] = {"1 day",      "1 hour",     "30 minutes",
@@ -61,9 +25,6 @@ constexpr const char* kSpeedNames[] = {"Slow", "Normal", "Fast"};
 constexpr double kPause[] = {.8, .3, .07};   // Seconds between two pictures
 constexpr int kLongest = 366 * kDayMinutes;  // Of the animation
 constexpr int kDefaultStep = 60;
-// From the scale of sunspot numbers since 2015 to the older one of P.533
-// (ITU-R P.371-9)
-constexpr double kOldScale = .6;
 
 int MonthOf(int day) {
   const Date date = ToDate(day);
@@ -98,42 +59,6 @@ std::string WriteDateTime(int time) {
   std::snprintf(text, sizeof(text), "%04d-%02d-%02d %s", date.year,
                 date.month + 1, date.day, FormatMinute(MinuteOf(time)).c_str());
   return text;
-}
-
-std::string BandName(double mhz) {
-  for (const Band& band : kAmateur) {
-    if (band.mhz == mhz) return band.name;
-  }
-  for (const Band& band : kBroadcast) {
-    if (band.mhz == mhz) return std::string("BC ") + band.name;
-  }
-  char name[32];
-  std::snprintf(name, sizeof(name), "%g MHz", mhz);
-  return name;
-}
-
-bool HasOwnName(double mhz) {
-  const auto same = [mhz](const Band& band) { return band.mhz == mhz; };
-  return std::any_of(std::begin(kAmateur), std::end(kAmateur), same) ||
-         std::any_of(std::begin(kBroadcast), std::end(kBroadcast), same);
-}
-
-// Reads 18:30, 1830 or 18, up to 24:00.
-std::optional<int> ParseTime(const std::string& text) {
-  int hour = 0;
-  int minute = 0;
-  if (text.find(':') != std::string::npos) {
-    if (std::sscanf(text.c_str(), "%d:%d", &hour, &minute) != 2) return {};
-  } else {
-    if (std::sscanf(text.c_str(), "%d", &hour) != 1) return {};
-    if (hour > 24) {
-      minute = hour % 100;
-      hour /= 100;
-    }
-  }
-  const int result = hour * 60 + minute;
-  if (hour < 0 || minute < 0 || minute > 59 || result > kDayMinutes) return {};
-  return result;
 }
 
 // Forms have the names on the left and the fields on the right.
@@ -532,9 +457,7 @@ int App::SpotsFor(int month) const {
     const auto data = space_weather_.data();
     const auto found = data->months.find(month);
     if (found != data->months.end()) {
-      return std::clamp(
-          static_cast<int>(std::lround(found->second.number * kOldScale)), 1,
-          311);
+      return found->second.R12();
     }
   }
   return options_.circuit.ssn;
@@ -1381,6 +1304,12 @@ void App::DrawBandChoice() {
     const auto written = ParseFrequencies(new_bands_);
     for (const double mhz : written) AddBand(mhz);
     if (!written.empty()) new_bands_.clear();
+    wrong_bands_ = new_bands_;
+  }
+  if (!wrong_bands_.empty() && wrong_bands_ == new_bands_) {
+    ImGui::PushStyleColor(ImGuiCol_Text, ToColor32(theme().error));
+    ImGui::TextWrapped("Not a frequency from 1.6 to 30 MHz");
+    ImGui::PopStyleColor();
   }
 
   if (!BeginForm("shown")) return;
@@ -1706,8 +1635,10 @@ void App::DrawMap() {
     centred_tx_ = options_.circuit.tx;
   }
 
-  const bool waits = WaitsForMaps();
-  const auto result = waits ? nullptr : shown_map_;
+  // An old map doesn't belong to settings that can't be calculated.
+  const bool failed = !engine_.error().empty();
+  const bool waits = !failed && WaitsForMaps();
+  const auto result = waits || failed ? nullptr : shown_map_;
   if (result != nullptr) {
     const int shown = ToShown(shown_time_.value_or(Now()));
     ImGui::SameLine();
@@ -2228,7 +2159,8 @@ void App::DrawProfile() {
                        "Not a locator or coordinates");
   }
 
-  const auto result = engine_.profile_result();
+  const auto result =
+      engine_.error().empty() ? engine_.profile_result() : nullptr;
   if (result != nullptr) {
     ImGui::Text(
         "%.0f km at %.0f°, %s, %s %s", result->km, result->bearing,
