@@ -1505,6 +1505,21 @@ void App::DrawChart() {
   const float y = to_y(options_.mhz);
   list->AddLine(ImVec2(left, y), ImVec2(right, y), ToColor32(theme().cursor),
                 1.6f * scale_);
+  char chosen[32];
+  std::snprintf(chosen, sizeof(chosen), "%g MHz", options_.mhz);
+  const ImVec2 area = ImGui::CalcTextSize(chosen);
+  const float gap = 3.0f * scale_;
+  // On the left, or on the right when the chosen hour is there. Above the line,
+  // or below it at the top of the chart.
+  const float label_x = x < left + area.x + 4.0f * gap
+                            ? right - area.x - 2.0f * gap
+                            : left + 2.0f * gap;
+  const float label_y =
+      y - area.y - 2.0f * gap < top ? y + gap : y - area.y - gap;
+  list->AddRectFilled(ImVec2(label_x - gap, label_y),
+                      ImVec2(label_x + area.x + gap, label_y + area.y),
+                      ToColor32(theme().window, 215), gap);
+  list->AddText(ImVec2(label_x, label_y), ToColor32(theme().text), chosen);
 
   const ImVec2 mouse = ImGui::GetIO().MousePos;
   if ((hovered || active) && mouse.x >= left && mouse.x < right &&

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- HelioHop: the chart of the frequency and the hour names the chosen frequency.
+
 ## 14.3-yt1gs.4
 
 - The window program is now called HelioHop, and has a new icon. It was ITURHFPropGUI. It

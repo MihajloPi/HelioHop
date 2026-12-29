@@ -8,8 +8,8 @@ seconds, or when you click it or press Esc, Enter or Space.
 
 ## Download
 
-Get the program from the [releases](https://github.com/MihajloPi/ITU-R-HF/releases).
-The [Packages workflow](https://github.com/MihajloPi/ITU-R-HF/actions/workflows/packages.yml)
+Get the program from the [releases](https://github.com/MihajloPi/HelioHop/releases).
+The [Packages workflow](https://github.com/MihajloPi/HelioHop/actions/workflows/packages.yml)
 also builds it after every change: open the newest run and look under **Artifacts**. You
 need a GitHub account for that.
 
@@ -61,6 +61,11 @@ screen. It has not been tried on macOS.
 | Hours | The SNR through the day on the band of the map |
 | Details | All values for the chosen hour and frequency, and each hop |
 | Vertical profile | The ionosphere from the side, with the path of the signal |
+
+In **Frequency and hour**, the horizontal line is the chosen frequency, and the box is the
+chosen hour. The map and **Details** show these. Click or drag in the chart to change them.
+The thick line is the MUF on half of the days, and the thin ones are the MUF on 90% and on
+10% of the days.
 
 Drag the tab of a window to dock it somewhere else, or out of the main window. The
 **View** menu opens closed windows, and **Put all windows back** restores the layout.

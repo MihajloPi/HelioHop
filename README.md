@@ -24,12 +24,12 @@ The predictions come from two ITU-R Recommendations:
 ## HelioHop, the window program
 
 Download it for Windows or Linux from the
-[releases](https://github.com/MihajloPi/ITU-R-HF/releases). There is an installer, a
+[releases](https://github.com/MihajloPi/HelioHop/releases). There is an installer, a
 portable `.zip`, a `.deb` and a `.tar.gz`.
 
 ![A tour of the program](docs/images/tour.gif)
 
-[Watch the tour as a video](https://github.com/MihajloPi/ITU-R-HF/releases/download/v14.3-yt1gs.4/HelioHop-tour.mp4)
+[Watch the tour as a video](https://github.com/MihajloPi/HelioHop/releases/download/v14.3-yt1gs.4/HelioHop-tour.mp4)
 (1 min 41 s, no sound).
 
 - **Bands:** click amateur and broadcast bands, or add any frequencies.
