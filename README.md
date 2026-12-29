@@ -15,7 +15,7 @@ The predictions come from two ITU-R Recommendations:
   ratio and reliability)
 - **P.372**: radio noise (atmospheric, man-made and galactic)
 
-> **This is version 14.3-yt1gs.4, a fork of ITU-R 14.3, and its results differ.**
+> **This is version 14.3-yt1gs.5, a fork of ITU-R 14.3, and its results differ.**
 > It isn't an ITU release. It corrects the time of day in several calculations, mainly
 > the position of the Sun. On 80 and 40 m, signals now fade and return about an hour
 > earlier. See the [changelog](CHANGELOG.md) and the
@@ -29,8 +29,8 @@ portable `.zip`, a `.deb` and a `.tar.gz`.
 
 ![A tour of the program](docs/images/tour.gif)
 
-[Watch the tour as a video](https://github.com/MihajloPi/HelioHop/releases/download/v14.3-yt1gs.4/HelioHop-tour.mp4)
-(1 min 41 s, no sound).
+[Watch the tour as a video](https://github.com/MihajloPi/HelioHop/releases/download/v14.3-yt1gs.5/HelioHop-tour.mp4)
+(2 min 15 s, no sound).
 
 - **Bands:** click amateur and broadcast bands, or add any frequencies.
 - **Maps:** flat, globe or azimuthal, with the night and the sunrise line.
