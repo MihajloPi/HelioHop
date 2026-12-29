@@ -34,7 +34,8 @@ portable `.zip`, a `.deb` and a `.tar.gz`.
 
 - **Bands:** click amateur and broadcast bands, or add any frequencies.
 - **Maps:** flat, globe or azimuthal, with the night and the sunrise line.
-- **Animation:** play the day in steps from 1 hour down to 1 minute.
+- **Animation:** play a day, a month or a year in steps from 1 day down to 1 minute, with the
+  Sun and the Moon on the map.
 - **Vertical profile:** the hops through the D, E1, E2, F1 and F2 layers, and the skip
   zone, to the receiver or any other place.
 - **Results:** reliability, SNR, field strength, S-units, or which of FT8, CW, RTTY and

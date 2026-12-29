@@ -2,6 +2,7 @@
 #define ITURHFPROP_GUI_METRIC_H_
 
 #include <string>
+#include <vector>
 
 #include "engine.h"
 #include "imgui.h"
@@ -48,6 +49,20 @@ void DrawLegend(Metric metric, const ColorSet& colors);
 // Draws the names of the open modes on their colours.
 void DrawOpenModes(const Prediction& prediction, const Circuit& circuit,
                    const ColorSet& colors);
+
+// The marks that explain a picture, in a row above it.
+enum class KeyMark { kBox, kLine, kThickLine, kDashes, kDots };
+// Draws a mark and its text after the last one, or on a new line if there is no
+// room.
+void DrawKey(KeyMark mark, ImU32 color, const std::string& text, bool first);
+
+// Draws a line of dashes or dots, as in the row above a picture.
+void DrawBrokenLine(ImDrawList* list, const std::vector<ImVec2>& points,
+                    KeyMark mark, ImU32 color, float width);
+
+// Text with an outline, to read it over a picture without a box behind it
+void DrawOutlined(ImDrawList* list, ImVec2 at, ImU32 color, ImU32 outline,
+                  const char* text);
 
 }  // namespace gui
 

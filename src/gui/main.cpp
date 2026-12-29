@@ -120,6 +120,12 @@ std::string FindGroundMap(const std::string& settings) {
       .string();
 }
 
+// Returns the folder for NOAA's files, next to the settings.
+std::string FindSpaceWeather(const std::string& settings) {
+  if (settings.empty()) return "";
+  return (fs::path(settings).parent_path() / "noaa").string();
+}
+
 // The program that gets files dropped on the window
 gui::App* drop_target = nullptr;
 
@@ -276,7 +282,7 @@ int main(int argc, char* argv[]) {
 
   int result = 0;
   {
-    gui::App app(data, FindGroundMap(settings));
+    gui::App app(data, FindGroundMap(settings), FindSpaceWeather(settings));
     drop_target = &app;
     glfwSetDropCallback(window, DropFiles);
     app.RegisterSettings();

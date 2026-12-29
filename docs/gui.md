@@ -62,10 +62,18 @@ screen. It has not been tried on macOS.
 | Details | All values for the chosen hour and frequency, and each hop |
 | Vertical profile | The ionosphere from the side, with the path of the signal |
 
-In **Frequency and hour**, the horizontal line is the chosen frequency, and the box is the
-chosen hour. The map and **Details** show these. Click or drag in the chart to change them.
-The thick line is the MUF on half of the days, and the thin ones are the MUF on 90% and on
-10% of the days.
+In **Frequency and hour**, the colours show the value for each hour and frequency. The red
+line is the chosen frequency, and the red box is the chosen hour. The map and **Details**
+show these. Click or drag in the chart to change them.
+
+The other three lines are the MUF, the maximum usable frequency. A signal above it goes
+through the ionosphere into space. The MUF changes from day to day:
+
+| Line | Meaning |
+| --- | --- |
+| Dashes, MUF 10% | Only the best 10% of the days reach this frequency |
+| Thick, MUF 50% | Half of the days reach it |
+| Dots, MUF 90% | 90% of the days reach it, so frequencies below it are the safest |
 
 Drag the tab of a window to dock it somewhere else, or out of the main window. The
 **View** menu opens closed windows, and **Put all windows back** restores the layout.
@@ -81,19 +89,54 @@ newest band you click becomes that one, or choose it next to **On the map**.
 
 ## Time and animation
 
-The bar at the bottom sets the time. **Play** shows how the bands change through the
-day:
+**Settings > Date and Sun** has the time and the animation:
 
-- **Step** is the time between two pictures, from 1 minute to 1 hour.
-- **From** and **to** choose a part of the day, such as 18:30 to 06:00.
+- **Clock** is UTC or the local time of your computer. It changes all windows. The
+  program still calculates in UTC.
+- **Date** opens a calendar. Write the time next to it, such as 18:30. **Now** goes to the
+  current date and time.
+- **Start** and **Stop** set the dates and times of the animation, up to a year apart.
+  They follow when you choose a date outside them. If you put the start after the
+  stop, or the stop before the start, the other one moves too.
 - **Speed** sets how fast the pictures follow each other.
 
-Before the animation starts, the program calculates the maps of all the hours that it
-needs. The map shows the progress. If you change a setting while it plays, it calculates
-them again.
+The bar at the bottom moves the time through these days. **Play** shows how the bands
+change from the start to the stop, and **Step** is the time between two pictures, from
+1 minute to 1 day. Use 1 day to see how an hour changes through the seasons.
+
+Before the animation starts, the program calculates the maps of all the hours and months
+that it needs. The map shows the progress. If you change a setting while it plays, it
+calculates them again.
+
+P.533 predicts the median day of a month. All days of a month therefore have the same
+prediction, and only the Sun, the Moon and the night change from day to day.
 
 P.533 only has whole hours. Between them, the program interpolates the results and the
-layers. The position of the Sun on the map is exact to the minute.
+layers.
+
+The icons of the Sun and the Moon are where each one is overhead, on all four maps. The
+globe hides them when they are behind it. The Moon shows its phase, as seen from the
+northern half of the Earth. Point at an icon to read more. The Moon has no effect on the
+prediction.
+
+## Sunspots and NOAA
+
+**Sunspots > From NOAA** takes the smoothed sunspot number of each month from NOAA's
+[Space Weather Prediction Center](https://www.spaceweather.gov/): the observed number for
+past months, and NOAA's prediction up to 2030. The program downloads the data with `curl`
+when it is more than 6 hours old, and keeps it in the folder `noaa` next to the
+settings. Without a connection it uses the last data. **Update** downloads it at once.
+
+NOAA uses the scale of sunspot numbers since 2015. P.533 needs the old one, so the program
+multiplies them by 0.6, as [ITU-R P.371-9](https://www.itu.int/rec/R-REC-P.371/en)
+recommends.
+
+For days about a month around today, you also see the solar flux and the A and Kp indices.
+These don't change the prediction, because P.533 has no place for them. During a
+geomagnetic storm, the bands can be worse than predicted.
+
+**Own number** turns this off. Enter the number on the old scale. The program then doesn't
+contact NOAA.
 
 On the map, drag to move or turn it, and use the wheel to zoom. Click to put the
 receiver there. The right button can also move the transmitter. In the other
@@ -128,8 +171,9 @@ any other direction. The map then shows that slice too. **Long path** also appli
 The colours are those of the map: the rays and the strip on the ground show what
 P.533 predicts. The dashed line is the peak of the F2 layer.
 
-Each layer of the ionosphere is a band with its own colour.
-The labels show the colours and the critical frequencies at both ends:
+Each layer of the ionosphere is a band with its own colour. The row above the picture
+names them, with their critical frequencies in MHz at the transmitter and at the other
+end:
 
 | Day | Night | Height |
 | --- | --- | --- |
@@ -194,8 +238,6 @@ permittivity, so the program estimates that from the conductivity. A place up to
 ## Good to know
 
 - Locations are Maidenhead locators (`JN36bf`) or coordinates (`46.22, 6.13`).
-- The sunspot number is on the old scale that P.533 uses. Multiply numbers
-  published since 2015 by 0.6.
 - The dipole, Yagi and vertical stand over the [ground](#ground) that you choose.
   You can also load a VOACAP type 13 file.
 - The map turns the receiving antenna towards the transmitter at every place.

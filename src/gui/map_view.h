@@ -39,10 +39,11 @@ class MapView {
 
   // Fills a rectangle of the current window. Returns the places that the user
   // chose. `result` may be null. `slice` is the end of the vertical profile, if
-  // that isn't the receiver.
+  // that isn't the receiver. `days` is the time for the Sun and the Moon, in
+  // days from the start of 1970, UTC.
   Clicks Draw(ImVec2 size, const std::shared_ptr<const MapResult>& result,
               const Circuit& circuit, const std::optional<Place>& slice,
-              double hour, Metric metric, const ColorSet& color_set,
+              double days, Metric metric, const ColorSet& color_set,
               const Theme& theme, MapCamera* camera);
 
  private:
@@ -57,8 +58,7 @@ class MapView {
   // What the picture shows, to draw it again only after a change.
   struct Key {
     std::shared_ptr<const MapResult> result;
-    int month = -1;
-    double hour = -1.0;
+    double days = 0.0;
     Metric metric = Metric::kReliability;
     ColorSet colors;
     const Theme* theme = nullptr;
@@ -68,7 +68,7 @@ class MapView {
   static std::vector<Line> ReadLines(const std::int16_t* steps,
                                      const std::int16_t* sizes, int count);
   void FindLand();
-  void Paint(const Key& key, const Circuit& circuit);
+  void Paint(const Key& key);
   static void DrawLines(ImDrawList* list, const Projection& projection,
                         const std::vector<Line>& lines, ImU32 color,
                         float width);
@@ -89,9 +89,6 @@ class MapView {
   Texture picture_;
   Place menu_place_;
 };
-
-// The place where the Sun is overhead, in the middle of a month.
-Place SunPlace(int month, double hour);
 
 }  // namespace gui
 

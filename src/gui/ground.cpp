@@ -1,7 +1,6 @@
 #include "ground.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -11,17 +10,7 @@
 #include <system_error>
 #include <utility>
 
-#if defined(_WIN32)
-#define NOMINMAX
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#else
-#include <signal.h>
-#include <spawn.h>
-#include <sys/wait.h>
-#include <unistd.h>
-extern char** environ;
-#endif
+#include "download.h"
 
 namespace gui {
 namespace {
@@ -37,62 +26,6 @@ constexpr const char* kUrl =
     "https://br-geoportal.itu.int/ITU-R/BR-Geo/wfs?service=WFS&version=2.0.0"
     "&request=GetFeature&typeNames=vector%3Agc_mf"
     "&outputFormat=application%2Fjson";
-
-// The program curl is part of Windows and macOS, and common on Linux.
-// Returns its exit code, -1 if it can't start or -2 if it was cancelled.
-int RunCurl(const std::string& path, const std::atomic<bool>& cancelled) {
-#if defined(_WIN32)
-  wchar_t folder[MAX_PATH];
-  if (GetSystemDirectoryW(folder, MAX_PATH) == 0) return -1;
-  const std::wstring program = std::wstring(folder) + L"\\curl.exe";
-  const std::string url = kUrl;
-  std::wstring command = L"\"" + program +
-                         L"\" -f -s -L --proto =https --max-time 600 -o \"" +
-                         fs::path(path).wstring() + L"\" \"" +
-                         std::wstring(url.begin(), url.end()) + L"\"";
-  STARTUPINFOW startup = {};
-  startup.cb = sizeof(startup);
-  PROCESS_INFORMATION process = {};
-  if (!CreateProcessW(program.c_str(), command.data(), nullptr, nullptr, FALSE,
-                      CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process)) {
-    return -1;
-  }
-  DWORD code = 0;
-  bool stopped = false;
-  while (WaitForSingleObject(process.hProcess, 100) == WAIT_TIMEOUT) {
-    if (cancelled && !stopped) {
-      TerminateProcess(process.hProcess, 1);
-      stopped = true;
-    }
-  }
-  GetExitCodeProcess(process.hProcess, &code);
-  CloseHandle(process.hThread);
-  CloseHandle(process.hProcess);
-  return stopped ? -2 : static_cast<int>(code);
-#else
-  const char* arguments[] = {"curl",    "-f",         "-s",         "-L",
-                             "--proto", "=https",     "--max-time", "600",
-                             "-o",      path.c_str(), kUrl,         nullptr};
-  pid_t process = 0;
-  if (posix_spawnp(&process, "curl", nullptr, nullptr,
-                   const_cast<char* const*>(arguments), environ) != 0) {
-    return -1;
-  }
-  int status = 0;
-  bool stopped = false;
-  while (waitpid(process, &status, WNOHANG) == 0) {
-    if (cancelled && !stopped) {
-      kill(process, SIGTERM);
-      stopped = true;
-    }
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-  }
-  if (stopped) return -2;
-  // A shell reports a missing program as 127.
-  if (!WIFEXITED(status) || WEXITSTATUS(status) == 127) return -1;
-  return WEXITSTATUS(status);
-#endif
-}
 
 }  // namespace
 
@@ -369,7 +302,7 @@ void GroundMapStore::Start(bool download, const std::string& path) {
       SetMessage("There is no folder to keep the map in.", true);
     } else {
       const std::string part = path_ + ".part";
-      const int code = RunCurl(part, cancelled_);
+      const int code = RunCurl(kUrl, part, 600, cancelled_);
       if (code == -2) {
         SetMessage("The download was cancelled.", false);
       } else if (code == -1) {

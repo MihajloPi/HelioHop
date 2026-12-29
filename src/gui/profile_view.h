@@ -45,8 +45,9 @@ class ProfileView {
   void PaintSky(const std::shared_ptr<const ProfileResult>& result,
                 const Theme& theme);
   void DrawSky(ImDrawList* list, const Frame& frame) const;
-  static void DrawLayerNames(ImDrawList* list, const Frame& frame,
-                             const ProfileResult& result, const Theme& theme);
+  // Explains the colours of the layers, with their critical frequencies at both
+  // ends.
+  static void DrawLayerKeys(const ProfileResult& result, const Look& look);
   static void DrawRay(ImDrawList* list, const Frame& frame, const Ray& ray,
                       const std::vector<ImU32>& colors, ImU32 rest,
                       float width);

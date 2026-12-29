@@ -2,7 +2,17 @@
 
 ## Unreleased
 
-- HelioHop: the chart of the frequency and the hour names the chosen frequency.
+- HelioHop shows the Sun and the Moon on all maps, where they are overhead. The Moon has its
+  phase.
+- HelioHop has a calendar for the date. The start and the stop of the animation now have
+  a date too, so it can go through days, months or a year, with steps up to 1 day. These and
+  the speed are now in the settings, under Date and Sun.
+- HelioHop can show the local time of the computer instead of UTC.
+- HelioHop gets the sunspot numbers from NOAA, for past months and predicted up to 2030,
+  and shows the solar flux and the A and Kp indices. You can still enter your own number.
+- HelioHop: the chart of the frequency and the hour names its axes, the three MUF lines and
+  the chosen frequency. Each MUF line has its own style.
+- HelioHop: the names of the layers are above the vertical profile, not on it.
 
 ## 14.3-yt1gs.4
 

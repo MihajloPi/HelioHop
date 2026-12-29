@@ -6,6 +6,7 @@
 
 #include "coastlines.h"
 #include "common.h"
+#include "sky.h"
 
 namespace gui {
 namespace {
@@ -62,15 +63,6 @@ std::vector<float> Values(const MapResult& result, Metric metric) {
 }
 
 }  // namespace
-
-Place SunPlace(int month, double hour) {
-  const double day = 30.42 * month + 15.0;
-  const double b = 2.0 * kPi * (day - 81.0) / 365.0;
-  const double equation =  // Minutes
-      9.87 * std::sin(2.0 * b) - 7.53 * std::cos(b) - 1.5 * std::sin(b);
-  return {23.45 * std::sin(b),
-          WrapLongitude((12.0 - hour - equation / 60.0) * 15.0)};
-}
 
 // ---- Projection
 // --------------------------------------------------------------
@@ -285,7 +277,7 @@ void MapView::FindLand() {
   }
 }
 
-void MapView::Paint(const Key& key, const Circuit& circuit) {
+void MapView::Paint(const Key& key) {
   const Color land = ToColor(ToColor32(key.theme->land));
   const Color sea = ToColor(ToColor32(key.theme->sea));
   std::vector<Color> colors;
@@ -295,7 +287,7 @@ void MapView::Paint(const Key& key, const Circuit& circuit) {
   std::vector<float> values;
   if (key.result != nullptr) values = Values(*key.result, key.metric);
 
-  const Place sun = SunPlace(circuit.month, key.hour);
+  const Place sun = SunPlace(key.days);
   const float sin_sun = static_cast<float>(std::sin(sun.lat * kDegToRad));
   const float cos_sun = static_cast<float>(std::cos(sun.lat * kDegToRad));
   std::vector<float> cos_turn(kWidth);
@@ -552,22 +544,68 @@ void MapView::DrawGrid(ImDrawList* list, const Projection& projection,
   }
 }
 
+namespace {
+
+void DrawSun(ImDrawList* list, ImVec2 at, float radius) {
+  const ImU32 edge = IM_COL32(90, 50, 0, 200);
+  const ImU32 color = IM_COL32(255, 196, 40, 255);
+  for (const bool outline : {true, false}) {
+    const float wider = outline ? radius * .16f : 0.0f;
+    for (int i = 0; i < 8; ++i) {
+      const float x = std::cos(static_cast<float>(i * kPi / 4.0));
+      const float y = std::sin(static_cast<float>(i * kPi / 4.0));
+      const float from = radius * .95f;
+      const float to = radius * 1.4f + wider;
+      list->AddLine(ImVec2(at.x + x * from, at.y + y * from),
+                    ImVec2(at.x + x * to, at.y + y * to),
+                    outline ? edge : color, radius * .22f + 2.0f * wider);
+    }
+    list->AddCircleFilled(at, radius * .78f + wider, outline ? edge : color);
+  }
+}
+
+// Draws the Moon as it looks from the northern half of the Earth.
+void DrawMoon(ImDrawList* list, ImVec2 at, float radius, double phase) {
+  list->AddCircleFilled(at, radius * 1.14f, IM_COL32(20, 24, 40, 230));
+  list->AddCircleFilled(at, radius, IM_COL32(88, 94, 116, 255));
+  // The lit part is between the edge and the line where the Sun rises there.
+  const float side = phase < 180.0 ? 1.0f : -1.0f;
+  const float bend = side * static_cast<float>(std::cos(phase * kDegToRad));
+  constexpr int kPoints = 20;
+  for (int i = 0; i <= kPoints; ++i) {
+    const float turn = static_cast<float>(kPi * i / kPoints);
+    list->PathLineTo(ImVec2(at.x + side * radius * std::sin(turn),
+                            at.y - radius * std::cos(turn)));
+  }
+  for (int i = kPoints - 1; i > 0; --i) {
+    const float turn = static_cast<float>(kPi * i / kPoints);
+    list->PathLineTo(ImVec2(at.x + bend * radius * std::sin(turn),
+                            at.y - radius * std::cos(turn)));
+  }
+  if (MoonLight(phase) > .01) {
+    list->PathFillConcave(IM_COL32(244, 240, 222, 255));
+  } else {
+    list->PathClear();
+  }
+}
+
+}  // namespace
+
 MapView::Clicks MapView::Draw(ImVec2 size,
                               const std::shared_ptr<const MapResult>& result,
                               const Circuit& circuit,
-                              const std::optional<Place>& slice, double hour,
+                              const std::optional<Place>& slice, double days,
                               Metric metric, const ColorSet& color_set,
                               const Theme& theme, MapCamera* camera) {
   Clicks clicks;
   size.x = std::max(size.x, 50.0f);
   size.y = std::max(size.y, 50.0f);
-  const Key key = {result, circuit.month, hour, metric, color_set, &theme};
+  const Key key = {result, days, metric, color_set, &theme};
   if (!has_picture_ || key.result != painted_.result ||
-      key.month != painted_.month || key.hour != painted_.hour ||
-      key.metric != painted_.metric ||
+      key.days != painted_.days || key.metric != painted_.metric ||
       key.colors.palette != painted_.colors.palette ||
       key.theme != painted_.theme) {
-    Paint(key, circuit);
+    Paint(key);
   }
 
   const ImVec2 origin = ImGui::GetCursorScreenPos();
@@ -640,7 +678,7 @@ MapView::Clicks MapView::Draw(ImVec2 size,
   if (projection.azimuthal()) DrawGrid(list, projection, theme);
 
   // The line where the Sun rises or sets
-  const Place sun = SunPlace(circuit.month, hour);
+  const Place sun = SunPlace(days);
   std::vector<Place> places;
   for (int i = 0; i <= 120; ++i) {
     places.push_back(Travel(sun, i * 3.0, kPi / 2.0 * kEarthRadius));
@@ -678,6 +716,34 @@ MapView::Clicks MapView::Draw(ImVec2 size,
              4.0f * scale);
     DrawPath(list, projection, places, ToColor32(theme.cursor), 2.0f * scale);
   }
+
+  // The Sun and the Moon, where they are overhead. The globe hides those behind
+  // it. The flat map repeats, so an icon on its edge is on both sides.
+  const float icon = 9.0f * scale;
+  const char* pointed_icon = nullptr;
+  const auto sky = [&](const Place& place, const char* name, auto draw) {
+    ImVec2 at;
+    if (!projection.Project(MakePoint<Point>(place.lat, place.lng), &at)) {
+      return;
+    }
+    const float turn =
+        projection.flat() ? static_cast<float>(360.0 * projection.scale()) : 0;
+    if (turn > 0.0f) {
+      at.x -= turn * std::floor((at.x - origin.x + 2.0f * icon) / turn);
+    }
+    do {
+      draw(at);
+      if (hovered && std::hypot(io.MousePos.x - at.x, io.MousePos.y - at.y) <
+                         1.4f * icon) {
+        pointed_icon = name;
+      }
+      at.x += turn;
+    } while (turn > 0.0f && at.x < origin.x + size.x + 2.0f * icon);
+  };
+  const double phase = MoonPhase(days);
+  sky(MoonPlace(days), "Moon",
+      [&](ImVec2 at) { DrawMoon(list, at, icon, phase); });
+  sky(sun, "Sun", [&](ImVec2 at) { DrawSun(list, at, icon); });
 
   const auto mark = [&](const Place& place, ImU32 color, const char* name) {
     ImVec2 at;
@@ -726,6 +792,14 @@ MapView::Clicks MapView::Draw(ImVec2 size,
     ImGui::EndPopup();
   } else if (pointed && !ImGui::IsItemActive()) {
     ImGui::BeginTooltip();
+    if (pointed_icon != nullptr && *pointed_icon == 'S') {
+      ImGui::TextUnformatted("The Sun is overhead here.");
+      ImGui::Separator();
+    } else if (pointed_icon != nullptr) {
+      ImGui::Text("The Moon is overhead here. %s, %.0f%% lit",
+                  MoonPhaseName(phase), 100.0 * MoonLight(phase));
+      ImGui::Separator();
+    }
     ImGui::Text("%s  %s", ToLocator(*pointed).c_str(),
                 FormatPlace(*pointed).c_str());
     ImGui::Text("%.0f km, bearing %.0f° from the transmitter",

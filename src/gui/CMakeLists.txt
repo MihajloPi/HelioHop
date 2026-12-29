@@ -48,7 +48,9 @@ ${bytes}};
 add_executable(HelioHop WIN32
   antennas.cpp
   app.cpp
+  calendar.cpp
   coastlines.cpp
+  download.cpp
   engine.cpp
   ground.cpp
   ionosphere.cpp
@@ -57,6 +59,8 @@ add_executable(HelioHop WIN32
   metric.cpp
   place.cpp
   profile_view.cpp
+  sky.cpp
+  space_weather.cpp
   splash.cpp
   texture.cpp
   theme.cpp)

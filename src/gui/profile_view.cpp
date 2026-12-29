@@ -34,11 +34,8 @@ ImU32 ColorOf(const Prediction& p, const ProfileView::Look& look,
 
 // Text on a background that keeps it readable.
 void Label(ImDrawList* list, ImVec2 at, const char* text, const Theme& theme) {
-  const ImVec2 area = ImGui::CalcTextSize(text);
-  list->AddRectFilled(ImVec2(at.x - 3.0f, at.y - 1.0f),
-                      ImVec2(at.x + area.x + 3.0f, at.y + area.y + 1.0f),
-                      ToColor32(theme.window, 215), 3.0f);
-  list->AddText(at, ToColor32(theme.text), text);
+  DrawOutlined(list, at, ToColor32(theme.text), ToColor32(theme.window, 200),
+               text);
 }
 
 // The layers from the lowest to the highest. By night, D is gone, E1 and E2 are
@@ -127,7 +124,7 @@ class ProfileView::Frame {
  public:
   Frame(ImVec2 origin, ImVec2 size, double km, float font)
       : origin_(origin), size_(size), km_(km) {
-    left_ = origin.x + font * 2.8f;
+    left_ = origin.x + font * 3.4f;
     right_ = origin.x + size.x - font * .8f;
     const float foot = origin.y + size.y - font * 2.1f;
     const float room = foot - origin.y;
@@ -281,61 +278,50 @@ void ProfileView::DrawSky(ImDrawList* list, const Frame& frame) const {
   }
 }
 
-void ProfileView::DrawLayerNames(ImDrawList* list, const Frame& frame,
-                                 const ProfileResult& result,
-                                 const Theme& theme) {
-  const Ionosphere& ionosphere = *result.ionosphere;
-  const float font = ImGui::GetFontSize();
-  // The peak of the F2 layer
-  constexpr int kPoints = 80;
-  for (int i = 0; i < kPoints; i += 2) {
-    const double a = frame.km() * i / kPoints;
-    const double b = frame.km() * (i + 1) / kPoints;
-    list->AddLine(frame.At(a, ionosphere.Between(a).hmf2),
-                  frame.At(b, ionosphere.Between(b).hmf2),
-                  ToColor32(theme.text, 110), ImGui::GetStyle().FontScaleDpi);
-  }
-  // At both ends, because one can have day and the other night
-  const bool wide = frame.right() - frame.left() > font * 26.0f;
-  for (const bool right : {false, true}) {
-    if (right && !wide) break;
-    const double km = frame.km() * (right ? .985 : .015);
-    const Layers& layers = ionosphere.At(km);
-    const bool merged = IsMerged(layers);
-    float below = 1e9f;
-    const float box = font * .55f;  // The colour of the layer
-    const auto name = [&](Layer layer, double value, double height) {
-      char text[32];
-      if (value > 0.0) {
-        std::snprintf(text, sizeof(text), "%s %.1f%s", LayerName(layers, layer),
-                      value, layer == kF2 ? " MHz" : "");
-      } else {
-        std::snprintf(text, sizeof(text), "%s", LayerName(layers, layer));
-      }
-      const float indent = box + 4.0f;
-      const ImVec2 area = ImGui::CalcTextSize(text);
-      ImVec2 at = frame.At(km, height);
-      at.x -= right ? area.x + indent : 0.0f;
-      at.y = std::min(at.y - area.y / 2.0f, below - area.y - 2.0f);
-      if (at.y < frame.origin().y) return;
-      list->AddRectFilled(
-          ImVec2(at.x - 3.0f, at.y - 1.0f),
-          ImVec2(at.x + indent + area.x + 3.0f, at.y + area.y + 1.0f),
-          ToColor32(theme.window, 215), 3.0f);
-      const float top = at.y + (area.y - box) / 2.0f;
-      list->AddRectFilled(ImVec2(at.x, top), ImVec2(at.x + box, top + box),
-                          LayerColor(layer, theme.dark), 2.0f);
-      list->AddText(ImVec2(at.x + indent, at.y), ToColor32(theme.text), text);
-      below = at.y;
-    };
-    if (!merged) name(kD, 0.0, 75.0);
-    name(kE1, layers.foe, 105.0);
-    if (!merged) {
-      name(kE2, 0.0, 135.0);
-      name(kF1, layers.fof1, 180.0);
+void ProfileView::DrawLayerKeys(const ProfileResult& result, const Look& look) {
+  // One end can have day and the other night.
+  const Layers& start = result.ionosphere->At(0.0);
+  const Layers& end = result.ionosphere->At(result.km);
+  const auto exists = [](const Layers& layers, Layer layer) {
+    const Limits limits = LayerLimits(layers, layer);
+    return limits.high > limits.low;
+  };
+  const auto value = [&](const Layers& layers, Layer layer) {
+    const double mhz = layer == kE1   ? layers.foe
+                       : layer == kF1 ? layers.fof1
+                       : layer == kF2 ? layers.fof2
+                                      : 0.0;
+    if (!exists(layers, layer) || mhz <= 0.0) return std::string("-");
+    char text[16];
+    std::snprintf(text, sizeof(text), "%.1f", mhz);
+    return std::string(text);
+  };
+  bool first = true;
+  for (const Layer layer : {kD, kE1, kE2, kF1, kF2}) {
+    const bool at_start = exists(start, layer);
+    const bool at_end = exists(end, layer);
+    if (!at_start && !at_end) continue;
+    std::string text = LayerName(at_start ? start : end, layer);
+    if (at_start && at_end && text != LayerName(end, layer)) {
+      text += std::string("/") + LayerName(end, layer);
     }
-    name(kF2, layers.fof2, layers.hmf2);
+    const std::string a = value(start, layer);
+    const std::string b = value(end, layer);
+    if (a != "-" || b != "-") text += "  " + a + " | " + b;
+    DrawKey(KeyMark::kBox, LayerColor(layer, look.theme->dark), text, first);
+    first = false;
   }
+  DrawKey(KeyMark::kDashes, ToColor32(look.theme->text, 170), "F2 peak", first);
+  ImGui::SameLine(0.0f, ImGui::GetFontSize() * .9f);
+  const char* note =
+      look.to_receiver ? "(MHz at TX | RX)" : "(MHz at TX | the end)";
+  if (ImGui::GetContentRegionAvail().x < ImGui::CalcTextSize(note).x) {
+    ImGui::NewLine();
+  }
+  ImGui::TextDisabled("%s", note);
+  ImGui::SetItemTooltip(
+      "The critical frequency: the highest one that a layer returns straight\n"
+      "down. P.533 has no value for D and E2, and often none for F1.");
 }
 
 // `colors` are for the hops that end on the ground, `rest` for what follows.
@@ -435,6 +421,8 @@ std::optional<double> ProfileView::Draw(
   const bool bands = look.rays == ProfileRays::kBands;
   const int pointed = bands ? DrawButtons(*result, names, look, &chosen) : -1;
 
+  DrawLayerKeys(*result, look);
+
   const float font = ImGui::GetFontSize();
   const float unit = ImGui::GetStyle().FontScaleDpi;
   const ImVec2 origin = ImGui::GetCursorScreenPos();
@@ -472,10 +460,19 @@ std::optional<double> ProfileView::Draw(
   }
   list->Flags = flags;
 
-  // The scales
+  // The scales, and the peak of the F2 layer
+  constexpr int kPoints = 80;
+  for (int i = 0; i < kPoints; i += 2) {
+    const double a = frame.km() * i / kPoints;
+    const double b = frame.km() * (i + 1) / kPoints;
+    list->AddLine(frame.At(a, result->ionosphere->Between(a).hmf2),
+                  frame.At(b, result->ionosphere->Between(b).hmf2),
+                  ToColor32(theme.text, 110), unit);
+  }
   for (int height = 100; height <= 500; height += 100) {
     const ImVec2 at = frame.At(0.0, height);
-    const std::string text = std::to_string(height);
+    const std::string text =
+        std::to_string(height) + (height == 500 ? " km" : "");
     list->AddText(ImVec2(at.x - ImGui::CalcTextSize(text.c_str()).x - 5.0f,
                          at.y - font / 2.0f),
                   ToColor32(theme.text), text.c_str());
@@ -501,7 +498,7 @@ std::optional<double> ProfileView::Draw(
   const ImU32 weak = ToColor32(theme.text, 90);
   const bool far = frame.km() > 6000.0;  // Many hops, so fewer rays
   const ImU32 halo = ToColor32(theme.window, 200);
-  // The labels in use, as x and y. Those of the layers are at the ends.
+  // The labels in use, as x and y
   std::vector<float> taken;
   if (bands) {
     const auto draw = [&](size_t i, float width) {
@@ -557,7 +554,7 @@ std::optional<double> ProfileView::Draw(
         ImVec2 at = frame.At(top->km, top->height);
         at.x -= area.x / 2.0f;
         at.y -= area.y + 5.0f * unit;
-        const float ends = font * 6.0f;
+        const float ends = font;
         bool free =
             at.x > frame.left() + ends && at.x + area.x < frame.right() - ends;
         for (size_t t = 0; t < taken.size(); t += 2) {
@@ -630,8 +627,6 @@ std::optional<double> ProfileView::Draw(
           text, theme);
     }
   }
-  DrawLayerNames(list, frame, *result, theme);
-
   // The two ends
   const auto mark = [&](double km, unsigned color, const char* text) {
     const ImVec2 at = frame.At(km, 0.0);

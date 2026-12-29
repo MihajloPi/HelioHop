@@ -8,16 +8,13 @@
 #include <iterator>
 #include <utility>
 
+#include "calendar.h"
 #include "common.h"
 #include "imgui_internal.h"
 #include "imgui_stdlib.h"
 
 namespace gui {
 namespace {
-
-constexpr const char* kMonths[] = {
-    "January", "February", "March",     "April",   "May",      "June",
-    "July",    "August",   "September", "October", "November", "December"};
 
 struct Band {
   const char* name;
@@ -56,11 +53,52 @@ constexpr const char* kAntennaNames[kAntennaKinds] = {
     "Dipole", "3-element Yagi (dipole below 14 MHz)", "Quarter-wave vertical",
     "Isotropic, 0 dBi", "Type 13 file"};
 
-constexpr int kSteps[] = {60, 30, 15, 10, 5, 1};  // Minutes
-constexpr const char* kStepNames[] = {"1 hour",     "30 minutes", "15 minutes",
-                                      "10 minutes", "5 minutes",  "1 minute"};
+constexpr int kSteps[] = {1440, 60, 30, 15, 10, 5, 1};  // Minutes
+constexpr const char* kStepNames[] = {"1 day",      "1 hour",     "30 minutes",
+                                      "15 minutes", "10 minutes", "5 minutes",
+                                      "1 minute"};
 constexpr const char* kSpeedNames[] = {"Slow", "Normal", "Fast"};
-constexpr double kPause[] = {.8, .3, .07};  // Seconds between two pictures
+constexpr double kPause[] = {.8, .3, .07};   // Seconds between two pictures
+constexpr int kLongest = 366 * kDayMinutes;  // Of the animation
+constexpr int kDefaultStep = 60;
+// From the scale of sunspot numbers since 2015 to the older one of P.533
+// (ITU-R P.371-9)
+constexpr double kOldScale = .6;
+
+int MonthOf(int day) {
+  const Date date = ToDate(day);
+  return date.year * 12 + date.month;
+}
+
+// Keeps a day within the years of the calendar.
+int LimitDay(int day) {
+  return std::clamp(day, ToDays({kFirstYear, 0, 1}),
+                    ToDays({kLastYear, 11, 31}));
+}
+
+// Reads a time of the settings file, like 2027-01-15 18:30.
+std::optional<int> ParseDateTime(const std::string& text) {
+  Date date = {};
+  int hour = 0;
+  int minute = 0;
+  if (std::sscanf(text.c_str(), "%d-%d-%d %d:%d", &date.year, &date.month,
+                  &date.day, &hour, &minute) < 3 ||
+      date.year < kFirstYear || date.year > kLastYear || date.month < 1 ||
+      date.month > 12 || date.day < 1 || date.day > 31 || hour < 0 ||
+      hour > 23 || minute < 0 || minute > 59) {
+    return {};
+  }
+  --date.month;
+  return ToDays(date) * kDayMinutes + hour * 60 + minute;
+}
+
+std::string WriteDateTime(int time) {
+  const Date date = ToDate(DayOf(time));
+  char text[64];
+  std::snprintf(text, sizeof(text), "%04d-%02d-%02d %s", date.year,
+                date.month + 1, date.day, FormatMinute(MinuteOf(time)).c_str());
+  return text;
+}
 
 std::string BandName(double mhz) {
   for (const Band& band : kAmateur) {
@@ -78,12 +116,6 @@ bool HasOwnName(double mhz) {
   const auto same = [mhz](const Band& band) { return band.mhz == mhz; };
   return std::any_of(std::begin(kAmateur), std::end(kAmateur), same) ||
          std::any_of(std::begin(kBroadcast), std::end(kBroadcast), same);
-}
-
-std::string FormatTime(int minute) {
-  char text[16];
-  std::snprintf(text, sizeof(text), "%02d:%02d", minute / 60, minute % 60);
-  return text;
 }
 
 // Reads 18:30, 1830 or 18, up to 24:00.
@@ -153,12 +185,17 @@ ImU32 Muted(float alpha) { return ImGui::GetColorU32(ImGuiCol_Text, alpha); }
 
 }  // namespace
 
-App::App(std::string data_folder, std::string ground_path)
+App::App(std::string data_folder, std::string ground_path,
+         std::string noaa_folder)
     : engine_(data_folder),
       ground_maps_(std::move(ground_path),
                    data_folder.empty()
                        ? ""
-                       : data_folder + "GroundConductivity/gc_mf.json") {
+                       : data_folder + "GroundConductivity/gc_mf.json"),
+      space_weather_(std::move(noaa_folder)) {
+  options_.day = DayOf(CurrentTime());
+  options_.start = options_.day * kDayMinutes;
+  options_.stop = options_.start + kDayMinutes - 1;
   if (const auto place = ParsePlace(options_.tx_text)) {
     options_.circuit.tx = *place;
   }
@@ -226,6 +263,12 @@ void App::ReadSetting(ImGuiContext*, ImGuiSettingsHandler* handler, void*,
       choice->file = text;
     }
   };
+  // Settings from before the calendar have a month and one day of animation.
+  const auto whole_day = [&o](const Date& date) {
+    o.day = ToDays(date);
+    o.start = o.day * kDayMinutes;
+    o.stop = o.start + kDayMinutes - 1;
+  };
   antenna("tx", &c.tx_antenna);
   antenna("rx", &c.rx_antenna);
   if (key == "tx") {
@@ -243,9 +286,22 @@ void App::ReadSetting(ImGuiContext*, ImGuiSettingsHandler* handler, void*,
   } else if (key == "rx_ground") {
     o.rx_ground = static_cast<GroundKind>(whole(kGroundKinds - 1));
   } else if (key == "year") {
-    c.year = static_cast<int>(within(1900, 2100));
+    whole_day({static_cast<int>(within(kFirstYear, kLastYear)),
+               ToDate(o.day).month, 15});
   } else if (key == "month") {
-    c.month = whole(11);
+    whole_day({ToDate(o.day).year, whole(11), 15});
+  } else if (key == "date") {
+    if (const auto time = ParseDateTime(text)) o.day = DayOf(*time);
+  } else if (key == "start") {
+    if (const auto time = ParseDateTime(text)) o.start = *time;
+  } else if (key == "stop") {
+    if (const auto time = ParseDateTime(text)) {
+      o.stop = std::clamp(*time, o.start, o.start + kLongest);
+    }
+  } else if (key == "local_time") {
+    o.local_time = number != 0.0;
+  } else if (key == "noaa") {
+    o.noaa = number != 0.0;
   } else if (key == "ssn") {
     c.ssn = static_cast<int>(within(1, 311));
   } else if (key == "watts") {
@@ -269,14 +325,15 @@ void App::ReadSetting(ImGuiContext*, ImGuiSettingsHandler* handler, void*,
   } else if (key == "minute") {
     o.minute = whole(kDayMinutes - 1);
   } else if (key == "step") {
-    o.step = kSteps[0];
+    o.step = kDefaultStep;
     for (const int step : kSteps) {
       if (number == step) o.step = step;
     }
-  } else if (key == "from") {
-    o.from = whole(kDayMinutes - 1);
+  } else if (key == "from") {  // Up to 14.3-yt1gs.4
+    o.start = o.day * kDayMinutes + whole(kDayMinutes - 1);
   } else if (key == "to") {
-    o.to = whole(kDayMinutes);
+    o.stop = o.day * kDayMinutes + std::min(whole(kDayMinutes), 1439);
+    if (o.stop <= o.start) o.stop += kDayMinutes;
   } else if (key == "speed") {
     o.speed = whole(2);
   } else if (key == "metric") {
@@ -353,8 +410,12 @@ void App::WriteSettings(ImGuiContext*, ImGuiSettingsHandler* handler,
   out->appendf("mhz=%g\nminute=%d\nmetric=%d\nstyle=%d\nscale=%d\neffects=%d\n",
                o.mhz, o.minute, static_cast<int>(o.metric), o.theme, o.palette,
                o.effects);
-  out->appendf("step=%d\nfrom=%d\nto=%d\nspeed=%d\nprojection=%d\nbands=",
-               o.step, o.from, o.to, o.speed, static_cast<int>(o.camera.kind));
+  out->appendf("date=%s\nstart=%s\nstop=%s\nlocal_time=%d\nnoaa=%d\n",
+               WriteDateTime(o.day * kDayMinutes).c_str(),
+               WriteDateTime(o.start).c_str(), WriteDateTime(o.stop).c_str(),
+               o.local_time, o.noaa);
+  out->appendf("step=%d\nspeed=%d\nprojection=%d\nbands=", o.step, o.speed,
+               static_cast<int>(o.camera.kind));
   for (const double mhz : o.bands) out->appendf("%g, ", mhz);
   out->append("\n");
   out->appendf("profile_rays=%d\nslice_to_receiver=%d\n",
@@ -390,10 +451,13 @@ bool App::Busy() const {
   const Circuit& circuit = options_.circuit;
   Circuit map = map_circuit_;
   map.rx = circuit.rx;
+  map.year = circuit.year;
+  map.month = circuit.month;
+  map.ssn = circuit.ssn;
   return engine_.path_task().running() || engine_.map_task().running() ||
-         engine_.profile_task().running() || playing_ || !path_asked_ ||
-         ProfileIsOld() || path_circuit_ != circuit ||
-         path_bands_ != options_.bands ||
+         engine_.profile_task().running() || space_weather_.running() ||
+         playing_ || !path_asked_ || ProfileIsOld() ||
+         path_circuit_ != circuit || path_bands_ != options_.bands ||
          (open_[kMap] &&
           (!map_ready_ || map != circuit || map_mhz_ != options_.mhz));
 }
@@ -428,8 +492,80 @@ void App::RemoveBand(double mhz) {
   if (options_.mhz == mhz) options_.mhz = bands.front();
 }
 
-void App::SetMinute(int minute) {
-  options_.minute = (minute % kDayMinutes + kDayMinutes) % kDayMinutes;
+void App::SetTime(int time) {
+  options_.day = LimitDay(DayOf(time));
+  options_.minute = MinuteOf(time);
+}
+
+void App::SetHour(int hour) {
+  const int today = DayOf(ToShown(Now()));
+  const int time = options_.day * kDayMinutes + hour * 60;
+  for (const int other : {time, time - kDayMinutes, time + kDayMinutes}) {
+    if (DayOf(ToShown(other)) == today) {
+      SetTime(other);
+      return;
+    }
+  }
+  SetTime(time);
+}
+
+void App::SetDay(int time) {
+  const int days = DayOf(ToShown(time)) - DayOf(ToShown(Now()));
+  SetTime(time);
+  const int day = DayOf(ToShown(Now()));
+  if (day < DayOf(ToShown(options_.start)) ||
+      day > DayOf(ToShown(options_.stop))) {
+    // Without a change of the times of the day
+    options_.start = FromShown(ToShown(options_.start) + days * kDayMinutes);
+    options_.stop = FromShown(ToShown(options_.stop) + days * kDayMinutes);
+    if (Now() < options_.start || Now() > options_.stop) {
+      const int length = options_.stop - options_.start;
+      options_.start =
+          FromShown(day * kDayMinutes + MinuteOf(ToShown(options_.start)));
+      options_.stop = options_.start + length;
+    }
+  }
+}
+
+int App::SpotsFor(int month) const {
+  if (options_.noaa) {
+    const auto data = space_weather_.data();
+    const auto found = data->months.find(month);
+    if (found != data->months.end()) {
+      return std::clamp(
+          static_cast<int>(std::lround(found->second.number * kOldScale)), 1,
+          311);
+    }
+  }
+  return options_.circuit.ssn;
+}
+
+void App::UpdateDate() {
+  if (options_.noaa) space_weather_.DownloadIfOld();
+  const Date date = ToDate(options_.day);
+  options_.circuit.year = date.year;
+  options_.circuit.month = date.month;
+  options_.circuit.ssn = SpotsFor(MonthOf(options_.day));
+}
+
+int App::ColumnHour(int column) const {
+  const int hours = DayOf(ZoneOffset(Now()) * kHours);
+  return ((column - hours) % kHours + kHours) % kHours;
+}
+
+double App::ColumnOf(int minute) const {
+  const int hours = DayOf(ZoneOffset(Now()) * kHours);
+  return MinuteOf(minute + hours * 60) / 60.0;
+}
+
+std::string App::ShownMinute(int minute) const {
+  return FormatMinute(MinuteOf(minute + ZoneOffset(Now())));
+}
+
+std::string App::ColumnLabel(int column) const {
+  const std::string text = ShownMinute(ColumnHour(column) * 60);
+  // Some time zones are not whole hours away from UTC.
+  return text.substr(3) == "00" ? text.substr(0, 2) : text;
 }
 
 Circuit App::SliceCircuit() const {
@@ -471,6 +607,7 @@ void App::ImportGround(const std::string& path) {
 
 void App::Calculate() {
   Animate();
+  UpdateDate();
   UpdateGround(options_.circuit.tx, options_.tx_ground, true,
                &options_.circuit.tx_antenna);
   UpdateGround(options_.circuit.rx, options_.rx_ground, false,
@@ -511,109 +648,153 @@ void App::Calculate() {
 
 void App::UpdateMap() {
   // The map doesn't depend on the place of the receiver, only on its antenna.
-  Circuit circuit = options_.circuit;
-  circuit.rx = Place();
-  if (map_circuit_ != circuit || map_mhz_ != options_.mhz || !map_asked_) {
+  const auto common = [](Circuit circuit) {
+    circuit.rx = Place();
+    circuit.year = circuit.month = circuit.ssn = 0;
+    return circuit;
+  };
+  const Circuit wanted = common(options_.circuit);
+  if (map_circuit_ != wanted || map_mhz_ != options_.mhz || !map_asked_) {
     map_asked_ = true;
-    map_circuit_ = circuit;
+    map_circuit_ = wanted;
     map_mhz_ = options_.mhz;
-    hour_maps_.fill(nullptr);
-    hour_tried_.fill(false);
-    shown_minute_ = -1;
+    month_maps_.clear();
+    shown_time_.reset();
+  }
+  const auto needed = NeededMaps();
+  if (month_maps_.size() > 24) {  // Some megabytes each
+    for (auto it = month_maps_.begin(); it != month_maps_.end();) {
+      it = needed.count(it->first) == 0 ? month_maps_.erase(it) : ++it;
+    }
+  }
+  for (const auto& [month, hours] : needed) {
+    MonthMaps& maps = month_maps_[month];
+    if (const int ssn = SpotsFor(month); maps.ssn != ssn) {
+      maps = MonthMaps();
+      maps.ssn = ssn;
+      shown_time_.reset();
+    }
   }
   // Ask this first: a task can end between the two lines.
   const bool running = engine_.map_task().running();
-  if (const auto result = engine_.map_result(); result != nullptr) {
-    Circuit made_for = result->circuit;
-    made_for.rx = Place();
-    if (made_for == map_circuit_ && result->mhz == map_mhz_) {
-      hour_maps_[std::lround(result->hour)] = result;
+  if (const auto result = engine_.map_result();
+      result != nullptr && common(result->circuit) == map_circuit_ &&
+      result->mhz == map_mhz_) {
+    const auto found =
+        month_maps_.find(result->circuit.year * 12 + result->circuit.month);
+    if (found != month_maps_.end() &&
+        found->second.ssn == result->circuit.ssn) {
+      found->second.maps[std::lround(result->hour)] = result;
     }
   }
 
+  const int now = MonthOf(options_.day);
   const int before = options_.minute / 60;
   const int after = (before + (options_.minute % 60 > 0 ? 1 : 0)) % kHours;
-  const auto missing = [&](int hour) {
-    return hour_maps_[hour] == nullptr && !hour_tried_[hour];
-  };
   if (!running) {
-    const auto needed = NeededHours();
-    for (int i = 0; i < kHours; ++i) {
-      const int hour = (before + i) % kHours;
-      if (!needed[hour] || !missing(hour)) continue;
-      hour_tried_[hour] = true;
-      hour_running_ = hour;
+    // The chosen time comes first, then the others in their order.
+    const auto start = [&](int month, int hour) {
+      MonthMaps& maps = month_maps_[month];
+      if (maps.maps[hour] != nullptr || maps.tried[hour]) return false;
+      maps.tried[hour] = true;
+      running_month_ = month;
+      running_hour_ = hour;
+      Circuit circuit = options_.circuit;
+      circuit.rx = Place();
+      circuit.year = month / 12;
+      circuit.month = month % 12;
+      circuit.ssn = maps.ssn;
       engine_.StartMap(circuit, options_.mhz, hour);
-      break;
+      return true;
+    };
+    bool started = start(now, before) || start(now, after);
+    for (const auto& [month, hours] : needed) {
+      for (int hour = 0; hour < kHours && !started; ++hour) {
+        started = hours[hour] && start(month, hour);
+      }
     }
   }
 
-  if (hour_maps_[before] != nullptr && hour_maps_[after] != nullptr) {
-    if (shown_minute_ != options_.minute) {
-      shown_map_ = before == after ? hour_maps_[before]
-                                   : Blend(hour_maps_[before],
-                                           hour_maps_[after], options_.minute);
-      shown_minute_ = options_.minute;
+  const MonthMaps& maps = month_maps_[now];
+  if (maps.maps[before] != nullptr && maps.maps[after] != nullptr) {
+    if (shown_time_ != Now()) {
+      shown_map_ = before == after ? maps.maps[before]
+                                   : Blend(maps.maps[before], maps.maps[after],
+                                           options_.minute);
+      shown_time_ = Now();
     }
     map_ready_ = true;
   } else {  // Without a map after a try, there is an error to show.
-    map_ready_ =
-        !engine_.map_task().running() && !missing(before) && !missing(after);
+    map_ready_ = MapIsDone(now, before) && MapIsDone(now, after);
   }
 }
 
-std::array<bool, kHours> App::NeededHours() const {
-  std::array<bool, kHours> needed = {};
-  const auto add = [&](int minute) {
-    const int hour = minute / 60 % kHours;
-    needed[hour] = true;
-    if (minute % 60 > 0) needed[(hour + 1) % kHours] = true;
+std::map<int, App::Hours> App::NeededMaps() const {
+  std::map<int, Hours> needed;
+  const auto add = [](int time, Hours* hours) {
+    const int minute = MinuteOf(time);
+    (*hours)[minute / 60] = true;
+    if (minute % 60 > 0) (*hours)[(minute / 60 + 1) % kHours] = true;
   };
-  add(options_.minute);
+  add(Now(), &needed[MonthOf(options_.day)]);
   if (!playing_) return needed;
-  // The first round goes on from the chosen time. The others start at `from`.
-  const int length = options_.to > options_.from
-                         ? options_.to - options_.from
-                         : options_.to - options_.from + kDayMinutes;
-  const int past =
-      (options_.minute - options_.from + kDayMinutes) % kDayMinutes;
-  for (const int start : {past, 0}) {
-    for (int i = start; i <= length && i < kDayMinutes; i += options_.step) {
-      add(options_.from + i);
+  // The first round goes on from the chosen time. The others begin at the
+  // start.
+  for (int time : {Now(), options_.start}) {
+    if (time < options_.start) continue;
+    while (time <= options_.stop) {
+      const int month = MonthOf(DayOf(time));
+      Hours& hours = needed[month];
+      add(time, &hours);
+      int steps = 1;
+      if (std::find(hours.begin(), hours.end(), false) == hours.end()) {
+        // This month needs no more. Go on in the next one.
+        const int next =
+            ToDays({(month + 1) / 12, (month + 1) % 12, 1}) * kDayMinutes;
+        steps = (next - time + options_.step - 1) / options_.step;
+      }
+      time += steps * options_.step;
     }
   }
   return needed;
 }
 
-bool App::HourIsDone(int hour) const {
-  return hour_maps_[hour] != nullptr ||
-         (hour_tried_[hour] &&
-          !(hour == hour_running_ && engine_.map_task().running()));
+bool App::MapIsDone(int month, int hour) const {
+  const auto found = month_maps_.find(month);
+  if (found == month_maps_.end()) return false;
+  return found->second.maps[hour] != nullptr ||
+         (found->second.tried[hour] &&
+          !(month == running_month_ && hour == running_hour_ &&
+            engine_.map_task().running()));
 }
 
 bool App::WaitsForMaps() const {
   if (!playing_ && shown_map_ != nullptr) return false;
-  const auto needed = NeededHours();
-  for (int hour = 0; hour < kHours; ++hour) {
-    if (needed[hour] && !HourIsDone(hour)) return true;
+  for (const auto& [month, hours] : NeededMaps()) {
+    for (int hour = 0; hour < kHours; ++hour) {
+      if (hours[hour] && !MapIsDone(month, hour)) return true;
+    }
   }
   return false;
 }
 
 void App::DrawWaiting(ImVec2 origin, ImVec2 size) const {
-  const auto needed = NeededHours();
   int total = 0;
   int done = 0;
-  for (int hour = 0; hour < kHours; ++hour) {
-    if (!needed[hour]) continue;
-    ++total;
-    if (HourIsDone(hour)) ++done;
+  bool running = false;
+  for (const auto& [month, hours] : NeededMaps()) {
+    for (int hour = 0; hour < kHours; ++hour) {
+      if (!hours[hour]) continue;
+      ++total;
+      if (MapIsDone(month, hour)) {
+        ++done;
+      } else if (month == running_month_ && hour == running_hour_) {
+        running = true;
+      }
+    }
   }
   float share = static_cast<float>(done);
-  if (hour_running_ >= 0 && needed[hour_running_] &&
-      !HourIsDone(hour_running_)) {
-    share += std::min(engine_.map_task().progress(), 1.0f);
-  }
+  if (running) share += std::min(engine_.map_task().progress(), 1.0f);
   share /= static_cast<float>(std::max(total, 1));
 
   const float font = ImGui::GetFontSize();
@@ -682,14 +863,13 @@ void App::Animate() {
   // Let the windows show this picture first.
   if (open_[kMap] && !map_ready_) return;
   if (ProfileIsOld() || engine_.profile_task().running()) return;
-  const int length = options_.to > options_.from
-                         ? options_.to - options_.from
-                         : options_.to - options_.from + kDayMinutes;
-  const int past =
-      (options_.minute - options_.from + kDayMinutes) % kDayMinutes;
-  const int next = past + options_.step;
-  const bool again = next > length || next >= kDayMinutes;
-  SetMinute(options_.from + (again ? 0 : next));
+  // In a new month, the charts change too.
+  if (path_circuit_ != options_.circuit || engine_.path_task().running()) {
+    return;
+  }
+  const int next = Now() + options_.step;
+  SetTime(next > options_.stop || next < options_.start ? options_.start
+                                                        : next);
   next_picture_ = ImGui::GetTime() + kPause[options_.speed];
 }
 
@@ -860,8 +1040,11 @@ void App::DrawFrame() {
   if (before.tx_ground != options_.tx_ground ||
       before.rx_ground != options_.rx_ground ||
       before.circuit != options_.circuit || before.mhz != options_.mhz ||
-      before.minute != options_.minute || before.bands != options_.bands ||
-      before.metric != options_.metric ||
+      before.day != options_.day || before.start != options_.start ||
+      before.stop != options_.stop || before.speed != options_.speed ||
+      before.local_time != options_.local_time ||
+      before.noaa != options_.noaa || before.minute != options_.minute ||
+      before.bands != options_.bands || before.metric != options_.metric ||
       before.camera.kind != options_.camera.kind ||
       before.rays != options_.rays ||
       before.slice_to_receiver != options_.slice_to_receiver ||
@@ -884,44 +1067,52 @@ void App::DrawTimeBar() {
     const Options before = options_;
     if (ImGui::Button(playing_ ? "Stop" : "Play", ImVec2(font * 4.0f, 0.0f))) {
       playing_ = !playing_;
+      if (playing_ && (Now() < options_.start || Now() > options_.stop)) {
+        SetTime(options_.start);
+      }
       next_picture_ = 0.0;
     }
-    ImGui::SetItemTooltip("Shows how the bands change through the day.");
+    ImGui::SetItemTooltip(
+        "Shows how the bands change from the start to the stop time.");
     ImGui::SameLine();
     if (ImGui::ArrowButton("##earlier", ImGuiDir_Left)) {
-      SetMinute(options_.minute - options_.step);
+      SetTime(Now() - options_.step);
     }
     ImGui::SameLine(0.0f, style.ItemInnerSpacing.x);
     if (ImGui::ArrowButton("##later", ImGuiDir_Right)) {
-      SetMinute(options_.minute + options_.step);
+      SetTime(Now() + options_.step);
     }
     ImGui::SameLine();
     ImGui::AlignTextToFramePadding();
-    ImGui::Text("%s UTC", FormatTime(options_.minute).c_str());
+    const int shown = ToShown(Now());
+    ImGui::Text("%s  %s %s", FormatDate(DayOf(shown)).c_str(),
+                FormatMinute(MinuteOf(shown)).c_str(), ZoneName());
     ImGui::SameLine();
     const float step_width = font * 6.8f;
-    const float time_width = font * 3.4f;
-    const float speed_width = font * 5.2f;
-    const float gap = style.ItemSpacing.x;
-    const float text = ImGui::CalcTextSize("StepFromtoSpeed").x;
-    const float rest = step_width + 2.0f * time_width + speed_width + text +
-                       9.0f * gap + style.WindowPadding.x;
-    int place = (options_.minute + options_.step / 2) / options_.step;
-    const int last = kDayMinutes / options_.step - 1;
-    place = std::min(place, last);
+    const float rest = step_width + ImGui::CalcTextSize("Step").x +
+                       3.0f * style.ItemSpacing.x + style.WindowPadding.x;
+    // The slider covers the days of the animation from their first minute.
+    const int first = DayOf(ToShown(options_.start)) * kDayMinutes;
+    const int days =
+        DayOf(ToShown(options_.stop)) - DayOf(ToShown(options_.start)) + 1;
+    const int last = days * (kDayMinutes / options_.step) - 1;
+    const bool by_day = options_.step == kDayMinutes;
+    int place =
+        (shown - first + (by_day ? 0 : options_.step / 2)) / options_.step;
+    place = std::clamp(place, 0, last);
     ImGui::SetNextItemWidth(
         std::max(font * 8.0f, ImGui::GetContentRegionAvail().x - rest));
-    if (ImGui::SliderInt("##minute", &place, 0, last, "",
+    ImGui::BeginDisabled(last == 0);
+    if (ImGui::SliderInt("##minute", &place, 0, std::max(last, 1), "",
                          ImGuiSliderFlags_NoInput)) {
-      SetMinute(place * options_.step);
+      SetTime(FromShown(first + place * options_.step +
+                        (by_day ? MinuteOf(shown) : 0)));
     }
-    const auto label = [](const char* name) {
-      ImGui::SameLine();
-      ImGui::AlignTextToFramePadding();
-      ImGui::TextUnformatted(name);
-      ImGui::SameLine();
-    };
-    label("Step");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Step");
+    ImGui::SameLine();
     int step = 0;
     for (int i = 0; i < static_cast<int>(std::size(kSteps)); ++i) {
       if (kSteps[i] == options_.step) step = i;
@@ -932,34 +1123,11 @@ void App::DrawTimeBar() {
       options_.step = kSteps[step];
     }
     ImGui::SetItemTooltip(
-        "The time between two pictures. P.533 calculates whole hours. The\n"
-        "minutes between them are interpolated.");
-    const auto time = [&](const char* id, std::string* written, int* minute,
-                          int most) {
-      if (written->empty()) *written = FormatTime(*minute);
-      ImGui::SetNextItemWidth(time_width);
-      ImGui::InputText(id, written);
-      if (ImGui::IsItemDeactivatedAfterEdit()) {
-        if (const auto value = ParseTime(*written)) {
-          *minute = std::min(*value, most);
-        }
-        *written = FormatTime(*minute);
-      }
-      ImGui::SetItemTooltip(
-          "The part of the day that Play shows, for example 18:30. It can go\n"
-          "past midnight.");
-    };
-    label("From");
-    time("##from", &from_text_, &options_.from, kDayMinutes - 1);
-    label("to");
-    time("##to", &to_text_, &options_.to, kDayMinutes);
-    label("Speed");
-    ImGui::SetNextItemWidth(speed_width);
-    ImGui::Combo("##speed", &options_.speed, kSpeedNames,
-                 static_cast<int>(std::size(kSpeedNames)));
-    if (before.minute != options_.minute || before.step != options_.step ||
-        before.from != options_.from || before.to != options_.to ||
-        before.speed != options_.speed) {
+        "The time between two pictures. P.533 calculates whole hours of a\n"
+        "month. The minutes between them are interpolated, and the days of a\n"
+        "month have the same prediction.");
+    if (before.minute != options_.minute || before.day != options_.day ||
+        before.step != options_.step) {
       ImGui::MarkIniSettingsDirty();
     }
   }
@@ -1243,6 +1411,8 @@ void App::DrawSettings() {
 
   if (section("Bands")) DrawBandChoice();
 
+  if (section("Date and Sun")) DrawDate();
+
   if (section("Transmitter") && BeginForm("transmitter")) {
     ImGui::PushID("tx");
     DrawLocation(&options_.tx_text, &c.tx);
@@ -1319,22 +1489,180 @@ void App::DrawSettings() {
     ImGui::PopID();
     ImGui::EndTable();
   }
+}
 
-  if (section("Date and Sun") && BeginForm("date")) {
-    FormRow("Month");
-    ImGui::Combo("##month", &c.month, kMonths, 12);
-    FormRow("Year");
-    int year = c.year;
-    if (ImGui::InputInt("##year", &year)) {
-      c.year = std::clamp(year, 1900, 2100);
+bool App::InputTime(const char* id, std::string* written, int* time) {
+  const int shown = ToShown(*time);
+  // Follow the time, but not while the user writes.
+  if (ImGui::GetActiveID() != ImGui::GetID(id)) {
+    *written = FormatMinute(MinuteOf(shown));
+  }
+  ImGui::SetNextItemWidth(-1.0f);
+  ImGui::InputText(id, written);
+  const bool edited = ImGui::IsItemDeactivatedAfterEdit();
+  ImGui::SetItemTooltip("For example 18:30, %s", ZoneName());
+  if (!edited) return false;
+  const auto minute = ParseTime(*written);
+  if (!minute) return false;
+  *time = FromShown(DayOf(shown) * kDayMinutes + *minute);
+  return true;
+}
+
+void App::DrawDate() {
+  if (!BeginForm("date")) return;
+  const float gap = ImGui::GetStyle().ItemInnerSpacing.x;
+  const int now = CurrentTime();
+  const int today = DayOf(ToShown(now));
+  // A button for the date and a box for the time
+  const auto moment = [&](const char* name, std::string* written, int* time) {
+    FormRow(name);
+    ImGui::PushID(name);
+    const int shown = ToShown(*time);
+    int day = DayOf(shown);
+    const float width = ImGui::GetContentRegionAvail().x;
+    bool changed = DateButton("##day", &day, today, (width - gap) * .64f);
+    if (changed) *time = FromShown(day * kDayMinutes + MinuteOf(shown));
+    ImGui::SameLine(0.0f, gap);
+    changed |= InputTime("##time", written, time);
+    ImGui::PopID();
+    if (changed) *time = std::max(LimitDay(DayOf(*time)) * kDayMinutes, *time);
+    return changed;
+  };
+
+  FormRow("Clock");
+  int zone = options_.local_time ? 1 : 0;
+  const std::string zones = "UTC" + std::string(1, '\0') + "Local time, " +
+                            FormatOffset(LocalOffset(Now())) +
+                            std::string(2, '\0');
+  if (ImGui::Combo("##zone", &zone, zones.c_str())) {
+    // An animation of whole days stays one, from midnight to midnight.
+    const int start = ToShown(options_.start);
+    const int stop = ToShown(options_.stop);
+    const bool whole =
+        MinuteOf(start) == 0 && MinuteOf(stop) == kDayMinutes - 1;
+    options_.local_time = zone == 1;
+    if (whole) {
+      options_.start = FromShown(start);
+      options_.stop = FromShown(stop);
     }
-    FormRow("Sunspots");
-    ImGui::InputInt("##ssn", &c.ssn);
-    c.ssn = std::clamp(c.ssn, 1, 311);
+  }
+  ImGui::SetItemTooltip(
+      "The local time is the one of this computer, also for summer time.");
+
+  int time = Now();
+  if (moment("Date", &time_text_, &time)) SetDay(time);
+  FormRow("");
+  if (ImGui::Button("Now", ImVec2(-1.0f, 0.0f))) SetDay(now);
+
+  // The start and the stop time move each other, and keep the length.
+  const int length = options_.stop - options_.start;
+  if (moment("Start", &start_text_, &options_.start) &&
+      (options_.start > options_.stop ||
+       options_.stop - options_.start > kLongest)) {
+    options_.stop = options_.start + length;
+  }
+  if (moment("Stop", &stop_text_, &options_.stop) &&
+      (options_.stop < options_.start ||
+       options_.stop - options_.start > kLongest)) {
+    options_.start = options_.stop - length;
+  }
+  FormRow("Speed");
+  ImGui::Combo("##speed", &options_.speed, kSpeedNames,
+               static_cast<int>(std::size(kSpeedNames)));
+  ImGui::SetItemTooltip("Of the animation from the start to the stop time");
+
+  FormRow("Sunspots");
+  int source = options_.noaa ? 0 : 1;
+  if (ImGui::Combo("##source", &source, "From NOAA\0Own number\0")) {
+    options_.noaa = source == 0;
+  }
+  ImGui::SetItemTooltip(
+      "The smoothed number (R12) for each month, from NOAA's Space Weather\n"
+      "Prediction Center. The program downloads it when it is 6 hours old.");
+  if (!options_.noaa) {
+    FormRow("Number");
+    ImGui::InputInt("##ssn", &options_.circuit.ssn);
+    options_.circuit.ssn = std::clamp(options_.circuit.ssn, 1, 311);
     ImGui::SetItemTooltip(
         "The smoothed number (R12) on the old scale that P.533 uses.\n"
         "Multiply numbers published since 2015 by 0.6.");
-    ImGui::EndTable();
+  }
+  ImGui::EndTable();
+  if (options_.noaa) DrawSpots();
+}
+
+void App::DrawSpots() {
+  const auto data = space_weather_.data();
+  const std::string error = space_weather_.error();
+  const auto spots = data->months.find(MonthOf(options_.day));
+  const std::string month = MonthName(options_.circuit.month) +
+                            std::string(" ") +
+                            std::to_string(options_.circuit.year);
+  if (spots != data->months.end()) {
+    ImGui::TextWrapped("%s: %.1f %s, R12 %d for P.533", month.c_str(),
+                       spots->second.number,
+                       spots->second.predicted ? "predicted" : "observed",
+                       options_.circuit.ssn);
+    ImGui::SetItemTooltip(
+        "NOAA uses the scale since 2015. P.533 needs the old one, which is\n"
+        "0.6 times that (ITU-R P.371-9).");
+  } else if (!space_weather_.running()) {
+    ImGui::TextWrapped("NOAA has no number for %s. R12 stays %d.",
+                       month.c_str(), options_.circuit.ssn);
+  }
+
+  // More about the day, which P.533 doesn't use
+  std::string text;
+  bool forecast = false;
+  const auto add = [&text](const char* format, double value) {
+    char part[48];
+    std::snprintf(part, sizeof(part), format, value);
+    text += (text.empty() ? "" : ", ") + std::string(part);
+  };
+  if (const auto day = data->days.find(options_.day); day != data->days.end()) {
+    if (day->second.flux) add("Solar flux %.0f", *day->second.flux);
+    if (day->second.a) add("A %.0f", *day->second.a);
+    forecast = day->second.forecast;
+  }
+  std::optional<double> kp;
+  if (const auto now = data->kp.find(Now() - options_.minute % 180);
+      now != data->kp.end()) {
+    kp = now->second.value;
+    forecast = forecast || now->second.forecast;
+  } else if (const auto day = data->days.find(options_.day);
+             day != data->days.end()) {
+    kp = day->second.kp;
+  }
+  if (kp) add("Kp %.1f", *kp);
+  if (!text.empty()) {
+    ImGui::TextWrapped("%s%s", text.c_str(), forecast ? " (forecast)" : "");
+    ImGui::SetItemTooltip(
+        "NOAA's values for this day and time. They don't change the\n"
+        "prediction, because P.533 describes the median day of a month.");
+    if (kp && *kp >= 4.6) {
+      ImGui::PushStyleColor(ImGuiCol_Text, ToColor32(theme().error));
+      ImGui::TextWrapped(
+          "Geomagnetic storm: the bands can be worse than predicted.");
+      ImGui::PopStyleColor();
+    }
+  }
+  if (!error.empty() && !space_weather_.running()) {
+    ImGui::PushStyleColor(ImGuiCol_Text, ToColor32(theme().error));
+    ImGui::TextWrapped("%s", error.c_str());
+    ImGui::PopStyleColor();
+  }
+
+  ImGui::BeginDisabled(space_weather_.running());
+  if (ImGui::Button(space_weather_.running() ? "Downloading" : "Update")) {
+    space_weather_.Download();
+  }
+  ImGui::EndDisabled();
+  if (const auto time = space_weather_.time()) {
+    ImGui::SameLine();
+    const int shown = ToShown(*time);
+    ImGui::TextDisabled("%s %s", FormatDate(DayOf(shown)).c_str(),
+                        FormatMinute(MinuteOf(shown)).c_str());
+    ImGui::SetItemTooltip("When the data came from NOAA, %s", ZoneName());
   }
 }
 
@@ -1380,25 +1708,23 @@ void App::DrawMap() {
 
   const bool waits = WaitsForMaps();
   const auto result = waits ? nullptr : shown_map_;
-  const double hour = options_.minute / 60.0;
   if (result != nullptr) {
+    const int shown = ToShown(shown_time_.value_or(Now()));
     ImGui::SameLine();
-    ImGui::Text(
-        "%s, %s, %s UTC", BandName(result->mhz).c_str(),
-        kMonths[result->circuit.month],
-        FormatTime(static_cast<int>(std::lround(result->hour * 60.0))).c_str());
+    ImGui::Text("%s, %s, %s %s", BandName(result->mhz).c_str(),
+                FormatDate(DayOf(shown)).c_str(),
+                FormatMinute(MinuteOf(shown)).c_str(), ZoneName());
   }
   ImVec2 size = ImGui::GetContentRegionAvail();
   size.y -= LegendHeight() + ImGui::GetStyle().ItemSpacing.y;
-  Circuit shown = options_.circuit;
-  if (result != nullptr) shown.month = result->circuit.month;
   const ImVec2 origin = ImGui::GetCursorScreenPos();
   const MapView::Clicks clicks =
-      map_view_.Draw(size, result, shown,
+      map_view_.Draw(size, result, options_.circuit,
                      open_[kProfile] && !options_.slice_to_receiver
                          ? std::optional<Place>(options_.slice)
                          : std::nullopt,
-                     hour, options_.metric, Colors(), theme(), &camera);
+                     Now() / static_cast<double>(kDayMinutes), options_.metric,
+                     Colors(), theme(), &camera);
   if (waits) DrawWaiting(origin, size);
   if (clicks.tx) {
     options_.circuit.tx = *clicks.tx;
@@ -1421,13 +1747,27 @@ void App::DrawMap() {
 
 void App::DrawChart() {
   const auto result = engine_.path_result();
-  ImVec2 size = ImGui::GetContentRegionAvail();
   const float font = ImGui::GetFontSize();
-  size.y = std::max(size.y - LegendHeight() - font * 1.4f, font * 6.0f);
-  ImGui::Text("%s. Lines: MUF on 10%%, 50%% and 90%% of days.",
+  const ImU32 line_color = ToColor32(theme().line);
+  const ImU32 cursor = ToColor32(theme().cursor);
+  ImGui::Text("Colours: %s for each hour and frequency",
               MetricName(options_.metric));
-  size.y = std::max(ImGui::GetContentRegionAvail().y - LegendHeight() -
-                        ImGui::GetStyle().ItemSpacing.y,
+  ImGui::TextUnformatted("Lines: MUF, the highest frequency that returns");
+  ImGui::SetItemTooltip(
+      "The maximum usable frequency for this path. It changes from day to "
+      "day.\n"
+      "Above it, the signal goes through the ionosphere into space. A "
+      "frequency\n"
+      "below the line for 90%% of the days is the safest choice.");
+  DrawKey(KeyMark::kDashes, line_color, "on 10% of days", true);
+  DrawKey(KeyMark::kThickLine, line_color, "on 50% of days", false);
+  DrawKey(KeyMark::kDots, line_color, "on 90% of days", false);
+  char chosen[64];
+  std::snprintf(chosen, sizeof(chosen), "Chosen: %g MHz, %s", options_.mhz,
+                ShownMinute(options_.minute).c_str());
+  DrawKey(KeyMark::kLine, cursor, chosen, false);
+  ImVec2 size = ImGui::GetContentRegionAvail();
+  size.y = std::max(size.y - LegendHeight() - ImGui::GetStyle().ItemSpacing.y,
                     font * 6.0f);
   const ImVec2 origin = ImGui::GetCursorScreenPos();
   ImGui::InvisibleButton("chart", size);
@@ -1436,23 +1776,22 @@ void App::DrawChart() {
   if (result == nullptr) return;
 
   ImDrawList* list = ImGui::GetWindowDrawList();
-  const float left = origin.x + font * 2.6f;
+  const float left = origin.x + font * 3.6f;
   const float right = origin.x + size.x - 2.0f;
   const float top = origin.y + 2.0f;
-  const float bottom = origin.y + size.y - font * 1.3f;
+  const float bottom = origin.y + size.y - font * 2.5f;
   constexpr double kLow = 1.5;
   constexpr double kHigh = 30.5;
   const float column = (right - left) / kHours;
   const auto to_y = [&](double mhz) {
-    return bottom - static_cast<float>((std::clamp(mhz, kLow, kHigh) - kLow) /
-                                       (kHigh - kLow)) *
-                        (bottom - top);
+    return bottom -
+           static_cast<float>((mhz - kLow) / (kHigh - kLow)) * (bottom - top);
   };
   for (size_t i = 0; i < result->chart.size(); ++i) {
     const float y1 = to_y(result->chart_mhz[i] + .5);
     const float y2 = to_y(result->chart_mhz[i] - .5);
     for (int hour = 0; hour < kHours; ++hour) {
-      const Prediction& p = result->chart[i][hour];
+      const Prediction& p = result->chart[i][ColumnHour(hour)];
       const int level =
           p.valid ? MetricLevel(options_.metric, MetricValue(options_.metric, p,
                                                              result->circuit))
@@ -1472,64 +1811,128 @@ void App::DrawChart() {
                   Muted(1.0f), text.c_str());
   }
   for (int hour = 0; hour < kHours; hour += 3) {
-    char text[16];
-    std::snprintf(text, sizeof(text), "%02d", hour);
+    const std::string text = ColumnLabel(hour);
     list->AddText(ImVec2(left + (hour + .5f) * column -
-                             ImGui::CalcTextSize(text).x / 2.0f,
+                             ImGui::CalcTextSize(text.c_str()).x / 2.0f,
                          bottom + 2.0f),
-                  Muted(1.0f), text);
+                  Muted(1.0f), text.c_str());
   }
   list->AddRect(ImVec2(left, top), ImVec2(right, bottom), Muted(.5f));
+  const std::string axis = std::string("Hour, ") + ZoneName();
+  list->AddText(ImVec2((left + right - ImGui::CalcTextSize(axis.c_str()).x) / 2,
+                       bottom + font * 1.25f),
+                Muted(1.0f), axis.c_str());
+  list->AddText(ImVec2(origin.x, bottom - font), Muted(1.0f), "MHz");
 
-  // The MUF doesn't depend on the frequency of the prediction.
-  const auto muf = [&](float Prediction::* member, float width) {
-    ImVec2 points[kHours];
-    int count = 0;
+  // The MUF doesn't depend on the frequency of the prediction. Above the chart,
+  // the lines leave it.
+  const auto muf = [&](float Prediction::* member) {
+    std::vector<ImVec2> points;
     for (int hour = 0; hour < kHours; ++hour) {
-      const Prediction& p = result->chart[0][hour];
+      const Prediction& p = result->chart[0][ColumnHour(hour)];
       if (!p.valid || p.*member <= 0.0f) continue;
-      points[count++] = ImVec2(left + (hour + .5f) * column, to_y(p.*member));
+      points.push_back(ImVec2(left + (hour + .5f) * column, to_y(p.*member)));
     }
-    list->AddPolyline(points, count, ToColor32(theme().halo, 200),
-                      (width + 2.0f) * scale_);
-    list->AddPolyline(points, count, ToColor32(theme().line), width * scale_);
+    return points;
   };
-  muf(&Prediction::muf_high, 1.0f);
-  muf(&Prediction::muf_low, 1.0f);
-  muf(&Prediction::muf, 2.4f);
+  const std::vector<ImVec2> lines[] = {muf(&Prediction::muf_high),
+                                       muf(&Prediction::muf),
+                                       muf(&Prediction::muf_low)};
+  list->PushClipRect(ImVec2(left, top), ImVec2(right, bottom), true);
+  for (const auto& points : lines) {
+    const float width = (&points == &lines[1] ? 4.4f : 3.6f) * scale_;
+    list->AddPolyline(points.data(), static_cast<int>(points.size()),
+                      ToColor32(theme().halo, 170), width);
+  }
+  DrawBrokenLine(list, lines[0], KeyMark::kDashes, line_color, 1.6f * scale_);
+  DrawBrokenLine(list, lines[2], KeyMark::kDots, line_color, 1.8f * scale_);
+  list->AddPolyline(lines[1].data(), static_cast<int>(lines[1].size()),
+                    line_color, 2.6f * scale_);
+  list->PopClipRect();
 
   // The chosen hour and frequency
-  const float x = left + options_.minute / 60.0f * column;
+  const float x = left + static_cast<float>(ColumnOf(options_.minute)) * column;
   list->AddRect(ImVec2(x, top), ImVec2(std::min(x + column, right), bottom),
-                ToColor32(theme().cursor), 0.0f, 0, 1.6f * scale_);
+                cursor, 0.0f, 0, 1.6f * scale_);
   const float y = to_y(options_.mhz);
-  list->AddLine(ImVec2(left, y), ImVec2(right, y), ToColor32(theme().cursor),
-                1.6f * scale_);
-  char chosen[32];
-  std::snprintf(chosen, sizeof(chosen), "%g MHz", options_.mhz);
-  const ImVec2 area = ImGui::CalcTextSize(chosen);
+  list->AddLine(ImVec2(left, y), ImVec2(right, y), cursor, 1.6f * scale_);
+
+  // Each label goes where it covers the least.
+  struct Box {
+    ImVec2 low, high;
+  };
+  std::vector<Box> labels;
   const float gap = 3.0f * scale_;
-  // On the left, or on the right when the chosen hour is there. Above the line,
-  // or below it at the top of the chart.
-  const float label_x = x < left + area.x + 4.0f * gap
-                            ? right - area.x - 2.0f * gap
-                            : left + 2.0f * gap;
-  const float label_y =
-      y - area.y - 2.0f * gap < top ? y + gap : y - area.y - gap;
-  list->AddRectFilled(ImVec2(label_x - gap, label_y),
-                      ImVec2(label_x + area.x + gap, label_y + area.y),
-                      ToColor32(theme().window, 215), gap);
-  list->AddText(ImVec2(label_x, label_y), ToColor32(theme().text), chosen);
+  const auto label = [&](const char* text, const std::vector<ImVec2>& anchors,
+                         ImU32 color) {
+    const ImVec2 area = ImGui::CalcTextSize(text);
+    std::optional<Box> best;
+    float least = 1e9f;
+    for (const ImVec2 anchor : anchors) {
+      for (const bool above : {true, false}) {
+        const float label_x = anchor.x - area.x / 2.0f;
+        const float label_y =
+            above ? anchor.y - area.y - 2.0f * gap : anchor.y + 2.0f * gap;
+        const Box box = {
+            ImVec2(label_x - gap, label_y - gap / 2.0f),
+            ImVec2(label_x + area.x + gap, label_y + area.y + gap / 2.0f)};
+        if (box.low.x < left || box.high.x > right || box.low.y < top ||
+            box.high.y > bottom) {
+          continue;
+        }
+        float cost = above ? 0.0f : .5f;
+        for (const Box& other : labels) {
+          if (box.low.x < other.high.x && box.high.x > other.low.x &&
+              box.low.y < other.high.y && box.high.y > other.low.y) {
+            cost += 100.0f;
+          }
+        }
+        if (box.low.y < y && box.high.y > y) cost += 20.0f;
+        if (box.low.x < x + column && box.high.x > x) cost += 10.0f;
+        for (const auto& points : lines) {
+          for (size_t i = 0; i + 1 < points.size(); ++i) {
+            for (float share = 0.0f; share < 1.0f; share += .125f) {
+              const float px =
+                  points[i].x + (points[i + 1].x - points[i].x) * share;
+              const float py =
+                  points[i].y + (points[i + 1].y - points[i].y) * share;
+              if (px > box.low.x && px < box.high.x && py > box.low.y &&
+                  py < box.high.y) {
+                cost += 3.0f;
+              }
+            }
+          }
+        }
+        if (cost < least) {
+          least = cost;
+          best = box;
+        }
+      }
+    }
+    if (!best) return;
+    labels.push_back(*best);
+    DrawOutlined(list, ImVec2(best->low.x + gap, best->low.y + gap / 2.0f),
+                 color, ToColor32(theme().window, 215), text);
+  };
+  std::vector<ImVec2> along;  // The line of the chosen frequency
+  for (int hour = 0; hour < kHours; ++hour) {
+    along.push_back(ImVec2(left + (hour + .5f) * column, y));
+  }
+  std::snprintf(chosen, sizeof(chosen), "%g MHz", options_.mhz);
+  label(chosen, along, ToColor32(theme().text));
+  label("MUF 50%", lines[1], ToColor32(theme().text));
+  label("MUF 10%", lines[0], ToColor32(theme().text));
+  label("MUF 90%", lines[2], ToColor32(theme().text));
 
   const ImVec2 mouse = ImGui::GetIO().MousePos;
   if ((hovered || active) && mouse.x >= left && mouse.x < right &&
       mouse.y >= top && mouse.y <= bottom) {
-    const int hour =
-        std::clamp(static_cast<int>((mouse.x - left) / column), 0, 23);
+    const int hour = ColumnHour(
+        std::clamp(static_cast<int>((mouse.x - left) / column), 0, 23));
     const double mhz = std::clamp(
         kLow + (bottom - mouse.y) / (bottom - top) * (kHigh - kLow), 1.6, 30.0);
     if (active) {
-      SetMinute(hour * 60);
+      SetHour(hour);
       options_.mhz = std::round(mhz * 10.0) / 10.0;
     }
     const int row = std::clamp(static_cast<int>(std::lround(mhz)) - 2, 0,
@@ -1537,11 +1940,11 @@ void App::DrawChart() {
     const Prediction& p = result->chart[row][hour];
     if (p.valid) {
       ImGui::SetTooltip(
-          "%02d:00 UTC, %.0f MHz\nSNR %.0f dB, reliability %.0f%%\n%s, %s\n"
+          "%s %s, %.0f MHz\nSNR %.0f dB, reliability %.0f%%\n%s, %s\n"
           "Open modes: %s\nMUF %.1f MHz",
-          hour, result->chart_mhz[row], p.snr, p.reliability,
-          FormatField(p.field).c_str(), FormatSUnits(p.power).c_str(),
-          OpenModes(p, result->circuit), p.muf);
+          ShownMinute(hour * 60).c_str(), ZoneName(), result->chart_mhz[row],
+          p.snr, p.reliability, FormatField(p.field).c_str(),
+          FormatSUnits(p.power).c_str(), OpenModes(p, result->circuit), p.muf);
     }
   }
   DrawLegend(options_.metric, Colors());
@@ -1551,8 +1954,8 @@ void App::DrawBands() {
   const auto result = engine_.path_result();
   if (result == nullptr) return;
   const std::vector<double>& bands = result->band_mhz;
-  ImGui::Text("%s by hour UTC. Click a cell to choose it.",
-              MetricName(options_.metric));
+  ImGui::Text("%s by hour, %s. Click a cell to choose it.",
+              MetricName(options_.metric), ZoneName());
   constexpr ImGuiTableFlags kFlags =
       ImGuiTableFlags_BordersInner | ImGuiTableFlags_SizingStretchSame |
       ImGuiTableFlags_ScrollY | ImGuiTableFlags_NoPadInnerX |
@@ -1562,7 +1965,7 @@ void App::DrawBands() {
   ImGui::TableSetupColumn("Band", ImGuiTableColumnFlags_WidthFixed,
                           ImGui::GetFontSize() * 4.6f);
   for (int hour = 0; hour < kHours; ++hour) {
-    ImGui::TableSetupColumn(std::to_string(hour).c_str());
+    ImGui::TableSetupColumn(ColumnLabel(hour).c_str());
   }
   ImGui::TableHeadersRow();
   ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * .82f);
@@ -1573,7 +1976,8 @@ void App::DrawBands() {
     const std::string name = BandName(bands[i]);
     ImGui::TextUnformatted(name.c_str());
     ImGui::PushID(static_cast<int>(i));
-    for (int hour = 0; hour < kHours; ++hour) {
+    for (int column = 0; column < kHours; ++column) {
+      const int hour = ColumnHour(column);
       ImGui::TableNextColumn();
       const Prediction& p = result->bands[i][hour];
       const ImVec2 cell = ImGui::GetCursorScreenPos();
@@ -1582,7 +1986,7 @@ void App::DrawBands() {
       ImGui::PushID(hour);
       if (ImGui::InvisibleButton("cell",
                                  ImVec2(std::max(width, 1.0f), height))) {
-        SetMinute(hour * 60);
+        SetHour(hour);
         options_.mhz = bands[i];
       }
       ImGui::PopID();
@@ -1609,11 +2013,11 @@ void App::DrawBands() {
       }
       if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip(
-            "%s (%g MHz), %02d:00 UTC\nSNR %.0f dB, reliability %.0f%%\n%s, "
+            "%s (%g MHz), %s %s\nSNR %.0f dB, reliability %.0f%%\n%s, "
             "%s\nOpen modes: %s",
-            name.c_str(), bands[i], hour, p.snr, p.reliability,
-            FormatField(p.field).c_str(), FormatSUnits(p.power).c_str(),
-            OpenModes(p, result->circuit));
+            name.c_str(), bands[i], ShownMinute(hour * 60).c_str(), ZoneName(),
+            p.snr, p.reliability, FormatField(p.field).c_str(),
+            FormatSUnits(p.power).c_str(), OpenModes(p, result->circuit));
       }
     }
     ImGui::PopID();
@@ -1663,19 +2067,19 @@ void App::DrawDay() {
                   Muted(1.0f), text.c_str());
   }
   for (int hour = 0; hour < kHours; hour += 3) {
-    char text[16];
-    std::snprintf(text, sizeof(text), "%02d", hour);
-    list->AddText(ImVec2(at(hour, low).x - ImGui::CalcTextSize(text).x / 2.0f,
-                         bottom + 3.0f),
-                  Muted(1.0f), text);
+    const std::string text = ColumnLabel(hour);
+    list->AddText(
+        ImVec2(at(hour, low).x - ImGui::CalcTextSize(text.c_str()).x / 2.0f,
+               bottom + 3.0f),
+        Muted(1.0f), text.c_str());
   }
   const ImU32 line = ToColor32(theme().series);
   ImVec2 points[kHours];
   for (int hour = 0; hour < kHours; ++hour) {
-    points[hour] = at(hour, day_[hour].snr);
+    points[hour] = at(hour, day_[ColumnHour(hour)].snr);
     if (hour == 0) continue;
-    const Prediction& p = day_[hour - 1];
-    const Prediction& q = day_[hour];
+    const Prediction& p = day_[ColumnHour(hour - 1)];
+    const Prediction& q = day_[ColumnHour(hour)];
     list->AddQuadFilled(at(hour - 1, p.snr_high), at(hour, q.snr_high),
                         at(hour, q.snr_low), at(hour - 1, p.snr_low),
                         ToColor32(theme().series, 60));
@@ -1687,21 +2091,22 @@ void App::DrawDay() {
                   ImVec2(std::min(x + 7.0f * scale_, right), needed),
                   Muted(.9f), 1.4f * scale_);
   }
-  const float now = at(options_.minute / 60.0, 0.0f).x;
+  const float now = at(ColumnOf(options_.minute), 0.0f).x;
   list->AddLine(ImVec2(now, top), ImVec2(now, bottom),
                 ToColor32(theme().cursor), 1.6f * scale_);
 
   const float mouse = ImGui::GetIO().MousePos.x;
-  const int hour = std::clamp(
+  const int hour = ColumnHour(std::clamp(
       static_cast<int>(std::lround((mouse - left) / (right - left) * 23.0f)), 0,
-      23);
-  if (ImGui::IsItemActive()) SetMinute(hour * 60);
+      23));
+  if (ImGui::IsItemActive()) SetHour(hour);
   if (ImGui::IsItemHovered()) {
     const Prediction& p = day_[hour];
     ImGui::SetTooltip(
-        "%02d:00 UTC\nSNR %.0f dB (%.0f to %.0f dB on 80%% of days)\n"
+        "%s %s\nSNR %.0f dB (%.0f to %.0f dB on 80%% of days)\n"
         "Reliability %.0f%%",
-        hour, p.snr, p.snr_low, p.snr_high, p.reliability);
+        ShownMinute(hour * 60).c_str(), ZoneName(), p.snr, p.snr_low,
+        p.snr_high, p.reliability);
   }
 }
 
@@ -1715,8 +2120,8 @@ void App::DrawDetails() {
             : "There is no prediction. The reason is at the top of Settings.");
     return;
   }
-  ImGui::Text("%s at %s UTC", BandName(details_mhz_).c_str(),
-              FormatTime(details_minute_).c_str());
+  ImGui::Text("%s at %s %s", BandName(details_mhz_).c_str(),
+              ShownMinute(details_minute_).c_str(), ZoneName());
   if (ImGui::BeginTable("values", 2, ImGuiTableFlags_SizingStretchProp)) {
     const auto row = [](const char* name, const std::string& value) {
       ImGui::TableNextRow();
@@ -1757,8 +2162,8 @@ void App::DrawDetails() {
     return;
   }
   char title[32];
-  std::snprintf(title, sizeof(title), "Hops at %02d:00",
-                (details_minute_ + 30) / 60 % kHours);
+  std::snprintf(title, sizeof(title), "Hops at %s",
+                ShownMinute((details_minute_ + 30) / 60 % kHours * 60).c_str());
   ImGui::SeparatorText(title);
   if (ImGui::BeginTable("modes", 5,
                         ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
@@ -1826,9 +2231,10 @@ void App::DrawProfile() {
   const auto result = engine_.profile_result();
   if (result != nullptr) {
     ImGui::Text(
-        "%.0f km at %.0f°, %s, %s UTC", result->km, result->bearing,
-        kMonths[result->circuit.month],
-        FormatTime(static_cast<int>(std::lround(result->hour * 60.0))).c_str());
+        "%.0f km at %.0f°, %s, %s %s", result->km, result->bearing,
+        MonthName(result->circuit.month),
+        ShownMinute(static_cast<int>(std::lround(result->hour * 60.0))).c_str(),
+        ZoneName());
     if (options_.rays == ProfileRays::kAngles) {
       ImGui::SameLine(0.0f, 0.0f);
       ImGui::Text(", %s", BandName(result->chosen.mhz).c_str());

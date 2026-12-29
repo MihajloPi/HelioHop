@@ -238,4 +238,78 @@ void DrawLegend(Metric metric, const ColorSet& colors) {
 
 float LegendHeight() { return ImGui::GetFontSize() * 1.7f + 4.0f; }
 
+void DrawKey(KeyMark mark, ImU32 color, const std::string& text, bool first) {
+  const ImGuiStyle& style = ImGui::GetStyle();
+  const float font = ImGui::GetFontSize();
+  const float sample = mark == KeyMark::kBox ? font * .7f : font * 2.0f;
+  const float gap = font * .35f;
+  const ImVec2 area = ImGui::CalcTextSize(text.c_str());
+  const float width = sample + gap + area.x;
+  if (!first) {
+    const float end =
+        ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x;
+    ImGui::SameLine(0.0f, font * .9f);
+    if (ImGui::GetCursorScreenPos().x + width > end) ImGui::NewLine();
+  }
+  const ImVec2 at = ImGui::GetCursorScreenPos();
+  ImDrawList* list = ImGui::GetWindowDrawList();
+  const float middle = at.y + area.y / 2.0f;
+  const float unit = style.FontScaleDpi;
+  const std::vector<ImVec2> line = {ImVec2(at.x, middle),
+                                    ImVec2(at.x + sample, middle)};
+  switch (mark) {
+    case KeyMark::kBox:
+      list->AddRectFilled(ImVec2(at.x, middle - sample / 2.0f),
+                          ImVec2(at.x + sample, middle + sample / 2.0f), color,
+                          2.0f * unit);
+      break;
+    case KeyMark::kLine:
+    case KeyMark::kThickLine:
+      list->AddLine(line[0], line[1], color,
+                    (mark == KeyMark::kLine ? 1.6f : 2.8f) * unit);
+      break;
+    default:
+      DrawBrokenLine(list, line, mark, color, 1.6f * unit);
+  }
+  list->AddText(ImVec2(at.x + sample + gap, at.y),
+                ImGui::GetColorU32(ImGuiCol_Text), text.c_str());
+  ImGui::Dummy(ImVec2(width, area.y));
+}
+
+void DrawBrokenLine(ImDrawList* list, const std::vector<ImVec2>& points,
+                    KeyMark mark, ImU32 color, float width) {
+  const float unit = ImGui::GetStyle().FontScaleDpi;
+  const float dash = (mark == KeyMark::kDots ? 2.0f : 9.0f) * unit;
+  const float period = dash + (mark == KeyMark::kDots ? 4.0f : 5.0f) * unit;
+  float place = 0.0f;  // Within the period
+  for (size_t i = 0; i + 1 < points.size(); ++i) {
+    const ImVec2 a = points[i];
+    const ImVec2 b = points[i + 1];
+    const float length = std::hypot(b.x - a.x, b.y - a.y);
+    if (length <= 0.0f) continue;
+    const auto at = [&](float along) {
+      const float share = along / length;
+      return ImVec2(a.x + (b.x - a.x) * share, a.y + (b.y - a.y) * share);
+    };
+    for (float along = -place; along < length; along += period) {
+      const float from = std::max(along, 0.0f);
+      const float to = std::min(along + dash, length);
+      if (to > from) list->AddLine(at(from), at(to), color, width);
+    }
+    place = std::fmod(place + length, period);
+  }
+}
+
+void DrawOutlined(ImDrawList* list, ImVec2 at, ImU32 color, ImU32 outline,
+                  const char* text) {
+  const float far = 1.5f * ImGui::GetStyle().FontScaleDpi;
+  for (int x = -1; x <= 1; ++x) {
+    for (int y = -1; y <= 1; ++y) {
+      if (x == 0 && y == 0) continue;
+      list->AddText(ImVec2(at.x + x * far, at.y + y * far), outline, text);
+    }
+  }
+  list->AddText(at, color, text);
+}
+
 }  // namespace gui

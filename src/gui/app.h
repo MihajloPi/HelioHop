@@ -2,6 +2,7 @@
 #define ITURHFPROP_GUI_APP_H_
 
 #include <array>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -14,6 +15,8 @@
 #include "map_view.h"
 #include "metric.h"
 #include "profile_view.h"
+#include "sky.h"
+#include "space_weather.h"
 #include "theme.h"
 
 struct ImGuiContext;
@@ -31,11 +34,15 @@ struct Options {
   GroundKind rx_ground = GroundKind::kAverage;
   std::vector<double> bands = {7.1, 14.2, 21.25};  // MHz, in order
   double mhz = 14.2;                               // The one on the map
-  int minute = 720;                                // Of the day, UTC
-  // The animation: the time between two pictures and the part of the day
-  int step = 60;  // Minutes
-  int from = 0;
-  int to = kDayMinutes;  // Before `from`, it is on the next day.
+  // The time, UTC. The month and year of `circuit` follow the day.
+  int day = ToDays({2027, 0, 15});  // See sky.h
+  int minute = 720;
+  bool local_time = false;  // Show and enter the time of this computer.
+  bool noaa = true;         // The sunspot number comes from NOAA.
+  // The animation: the time between two pictures, the start and the end
+  int step = 60;                  // Minutes
+  int start = day * kDayMinutes;  // As in sky.h
+  int stop = start + kDayMinutes - 1;
   int speed = 1;
   Metric metric = Metric::kReliability;
   int theme = 0;
@@ -60,9 +67,10 @@ struct WindowSize {
 // The windows of the program and their connection to the calculations.
 class App {
  public:
-  // `ground_path` is where the program keeps ITU's map of the ground. It can be
-  // empty.
-  App(std::string data_folder, std::string ground_path);
+  // `ground_path` is where the program keeps ITU's map of the ground, and
+  // `noaa_folder` is for the files from NOAA. They can be empty.
+  App(std::string data_folder, std::string ground_path,
+      std::string noaa_folder);
 
   // Call after ImGui::CreateContext() and before the first frame.
   void RegisterSettings();
@@ -101,10 +109,43 @@ class App {
   void DrawTimeBar();
   // Goes to the next picture of the animation when this one is ready.
   void Animate();
-  void SetMinute(int minute);
+  // The chosen time in minutes, as in sky.h
+  int Now() const { return options_.day * kDayMinutes + options_.minute; }
+  void SetTime(int time);
+  // Chooses an hour UTC on the day that is shown.
+  void SetHour(int hour);
+  // Goes to another day. The animation follows if the day isn't part of it.
+  void SetDay(int time);
+  // Sets the month, the year and the sunspot number of the circuit.
+  void UpdateDate();
+  // The sunspot number for a month (year * 12 + month), on the scale of P.533
+  int SpotsFor(int month) const;
+
+  // The program calculates in UTC. These change to and from the time that the
+  // user sees, which can be local.
+  int ZoneOffset(int time) const {
+    return options_.local_time ? LocalOffset(time) : 0;
+  }
+  int ToShown(int time) const { return time + ZoneOffset(time); }
+  int FromShown(int shown) const {
+    return shown - ZoneOffset(shown - ZoneOffset(shown));
+  }
+  const char* ZoneName() const {
+    return options_.local_time ? "local time" : "UTC";
+  }
+  // The charts start at midnight of the shown time. These are the hour UTC of a
+  // column, the reverse for a minute of the day, and the time of an hour UTC.
+  int ColumnHour(int column) const;
+  double ColumnOf(int minute) const;
+  std::string ShownMinute(int minute) const;
+  std::string ColumnLabel(int column) const;
   int NearestHour() const { return (options_.minute + 30) / 60 % kHours; }
 
   void DrawSettings();
+  void DrawDate();
+  void DrawSpots();
+  // A box for a time of the day. Returns true after a change of `time`.
+  bool InputTime(const char* id, std::string* written, int* time);
   void DrawBandChoice();
   // Draws a button for each band, `columns` in a row.
   void DrawBandButtons(const char* id, const std::vector<double>& bands);
@@ -131,11 +172,12 @@ class App {
   void Calculate();
   // The maps of the hours around the chosen time
   void UpdateMap();
-  // The hours whose maps are needed: for the chosen time or, while playing, for
-  // every picture of the animation.
-  std::array<bool, kHours> NeededHours() const;
+  // The hours whose maps are needed, by month (year * 12 + month): for the
+  // chosen time or, while playing, for every picture of the animation.
+  using Hours = std::array<bool, kHours>;
+  std::map<int, Hours> NeededMaps() const;
   // True when the map of this hour is ready, or can't be calculated.
-  bool HourIsDone(int hour) const;
+  bool MapIsDone(int month, int hour) const;
   // True while nothing can be shown on the map, because maps are missing.
   bool WaitsForMaps() const;
   // Shows the progress of the maps in the middle of a rectangle.
@@ -163,8 +205,9 @@ class App {
   bool playing_ = false;
   double next_picture_ = 0.0;  // When the animation goes on, in seconds
   std::string new_bands_;      // What the user writes in the settings
-  std::string from_text_;
-  std::string to_text_;
+  std::string time_text_;
+  std::string start_text_;
+  std::string stop_text_;
   bool old_own_list_ = false;  // Only while reading old settings
   bool own_signal_ = false;    // The user enters the bandwidth and the SNR.
 
@@ -175,11 +218,16 @@ class App {
   bool map_asked_ = false;
   Circuit map_circuit_;
   double map_mhz_ = 0.0;
-  std::array<std::shared_ptr<const MapResult>, kHours> hour_maps_;
-  std::array<bool, kHours> hour_tried_ = {};
-  int hour_running_ = -1;  // The hour of the last map that was started
+  struct MonthMaps {
+    int ssn = 0;
+    std::array<std::shared_ptr<const MapResult>, kHours> maps;
+    Hours tried = {};
+  };
+  std::map<int, MonthMaps> month_maps_;  // By year * 12 + month
+  int running_month_ = 0;                // Of the last map that was started
+  int running_hour_ = -1;
   std::shared_ptr<const MapResult> shown_map_;
-  int shown_minute_ = -1;
+  std::optional<int> shown_time_;  // Of `shown_map_`
   bool map_ready_ = false;
   bool profile_asked_ = false;
   Circuit profile_circuit_;
@@ -197,6 +245,7 @@ class App {
   WindowSize window_size_;
   GroundMapStore ground_maps_;
   bool show_ground_map_ = false;
+  SpaceWeatherStore space_weather_;
   std::string ground_file_;
   // The last search in ITU's map for each station
   struct FoundGround {
