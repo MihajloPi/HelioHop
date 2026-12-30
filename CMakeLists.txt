@@ -94,7 +94,8 @@ install(FILES include/common.h include/noise.h include/p533.h
 install(DIRECTORY ITURHFProp/Data/ DESTINATION ${CMAKE_INSTALL_DATADIR}/iturhfprop/data
   COMPONENT Runtime
   FILES_MATCHING PATTERN "*.txt" PATTERN "*.bin" PATTERN "*.BIN"
-  PATTERN "Antenna" EXCLUDE)
+  PATTERN "Antenna" EXCLUDE
+  PATTERN "GroundConductivity" EXCLUDE)
 if(NOT WIN32)
   install(FILES docs/heliohop-cli.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1
     COMPONENT Runtime)

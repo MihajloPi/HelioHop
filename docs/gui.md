@@ -24,6 +24,8 @@ The files also contain [heliohop-shell](shell.md), which works without a window,
 line programs heliohop-cli and heliohop-noise, and the data. The Windows files have no
 digital signature, so Windows can show a warning when you open them.
 
+For the package for the Microsoft Store, see [microsoft_store.md](microsoft_store.md).
+
 ## Build
 
 The program isn't part of the normal build, because CMake downloads some code
